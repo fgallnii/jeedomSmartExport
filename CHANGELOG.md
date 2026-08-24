@@ -1,5 +1,20 @@
 # Journal des versions
 
+## 0.8.1 — 24 août 2026
+
+Nettoyage de ce qui relevait du contexte de développement plutôt que du projet.
+
+- `CLAUDE.md` retiré du dépôt. Les règles qui méritaient de survivre y étaient déjà
+  reprises ailleurs : les quatre invariants et le contrôle de déterminisme dans
+  `docs/ARCHITECTURE.md`, l'invalidation du cache par la consigne, la politique de
+  sauvegarde NVM et les vérifications attendues dans `CONTRIBUTING.md` ;
+- **mentions de VPN retirées** de `docs/DEPANNAGE.md` et `docs/ARCHITECTURE.md` : elles
+  décrivaient une contrainte d'accès particulière et non l'outil. Le conseil qui vaut
+  pour tous est conservé — ICMP est souvent filtré, tester un port en TCP plutôt qu'avec
+  `ping`, et vérifier l'interface de sortie quand la machine en a plusieurs ;
+- tableau des documents de `docs/index.html` remis à jour : il ignorait encore les
+  documents d'accueil et le guide du modèle local.
+
 ## 0.8.0 — 24 août 2026
 
 Publication en logiciel libre, et renommage du projet.
@@ -67,7 +82,7 @@ Le cache disque ne resservait jamais rien, et rien ne le signalait.
   et départage des consommateurs de même nom court par leur identifiant ;
 - vérifié : les 198 paquets d'équipement, les 72 de scénario et celui des variables sont
   octet pour octet identiques sur trois processus successifs. La procédure de contrôle
-  est dans `CLAUDE.md`.
+  est dans `docs/ARCHITECTURE.md`, section « Invariants ».
 
 Et de quoi reprendre la rédaction sans attendre qu'un export change :
 
@@ -186,8 +201,8 @@ Le prompt a été tordu jusqu'à ce que chaque contrainte ajoutée en déplace l
 plutôt que de le corriger. La leçon est retenue dans le code plutôt que dans le prompt :
 au-delà d'un certain point, un 7B se valide, il ne se persuade pas.
 
-Leçon de méthode inscrite dans `CLAUDE.md` : retoucher `CONSIGNE` invalide tout le
-cache, compréhension globale comprise. Pour itérer sur un seul type de fiche, modifier
+Leçon de méthode, consignée dans `CONTRIBUTING.md` : retoucher `CONSIGNE` invalide tout
+le cache, compréhension globale comprise. Pour itérer sur un seul type de fiche, modifier
 la description du champ dans le schéma.
 
 ## 0.5.0 — 19 août 2026

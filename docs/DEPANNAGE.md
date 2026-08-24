@@ -6,23 +6,23 @@ donné tel qu'il apparaît, car il est rarement explicite.
 ## Réseau
 
 **`ping` ne répond pas alors que les services fonctionnent.** ICMP est souvent
-filtré, en particulier à travers un VPN. Tester en TCP, jamais avec `ping` :
+filtré, et son silence ne dit rien de la joignabilité des services. Tester le port
+en TCP, jamais avec `ping` :
 
 ```bash
 nc -z -G 4 192.168.1.4 80
 ```
 
 **Rien n'est joignable alors que l'IP est correcte.** Vérifier que la route sort
-par la bonne interface, notamment si un VPN pousse le réseau domestique dans le
-tunnel :
+par la bonne interface — le cas se présente dès que la machine en a plusieurs :
 
 ```bash
 route -n get 192.168.1.4      # macOS
 ip route get 192.168.1.4      # Linux
 ```
 
-Un tunnel qui vient de monter met quelques secondes à router : un test immédiat
-peut échouer alors que tout est correct.
+Une interface qui vient d'être établie met quelques secondes à router : un test
+immédiat peut échouer alors que la configuration est correcte.
 
 **Conflit de plage.** Si le réseau local visité utilise la même plage que le
 réseau domestique, l'adresse du Jeedom peut désigner une machine locale. La table

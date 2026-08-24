@@ -232,7 +232,7 @@ apparaîtraient dans la table des processus.
 terminé et écrit à côté. Ce choix a trois conséquences voulues :
 
 - aucun accès au serveur, donc rejouable autant de fois que nécessaire, y compris
-  sans VPN, et strictement reproductible pour un export donné ;
+  hors de portée de l'installation, et strictement reproductible pour un export donné ;
 - l'export statique n'est jamais modifié : l'analyse reste optionnelle ;
 - elle peut être relancée après enrichissement du fichier d'intentions sans
   refaire de collecte.
