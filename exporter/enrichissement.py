@@ -493,7 +493,7 @@ def plausible(resultat: dict, champ_pivot: str = "resume") -> bool:
     """Le champ pivot ressemble-t-il à une phrase, ou à une case remplie ?
 
     Un petit modèle décroche parfois : au lieu de rédiger, il recopie une valeur du
-    paquet de faits dans chaque champ — « Domloup Meteo », « pilotable (confiance
+    paquet de faits dans chaque champ — « Meteo Exterieure », « pilotable (confiance
     faible) ». La sortie est conforme au schéma et inutilisable. Constaté sur le
     paquet le plus volumineux du parc, celui d'un équipement à 119 commandes.
 
