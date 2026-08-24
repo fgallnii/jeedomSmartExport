@@ -1,0 +1,94 @@
+name: Anomalie
+description: Quelque chose ne fonctionne pas, ou produit un résultat faux
+labels: ["anomalie"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Merci du rapport. Ce projet n'a été éprouvé que sur **une** installation :
+        la vôtre est probablement différente, et c'est précisément l'information utile.
+
+        > ### ⚠️ Ne joignez aucune donnée réelle
+        > Ni `config.yaml`, ni fichier de `secrets/`, ni export brut. Ils contiennent
+        > vos identifiants, vos **clés de réseau Z-Wave** et la description de votre
+        > logement. Si un extrait d'export est nécessaire, retirez-en les valeurs
+        > à la main.
+
+  - type: textarea
+    id: attendu-obtenu
+    attributes:
+      label: Ce que vous attendiez, ce qui s'est produit
+      placeholder: |
+        Attendu : l'étape zigbee récupère la base de données Zigbee2MQTT.
+        Obtenu : l'étape échoue avec « fichier introuvable », l'export continue sans.
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduire
+    attributes:
+      label: Commande lancée
+      description: La commande exacte, et la sortie ou le message d'erreur.
+      render: shell
+      placeholder: |
+        python jeedom_smart_export.py export --only zigbee
+    validations:
+      required: true
+
+  - type: textarea
+    id: probe
+    attributes:
+      label: Sortie de `probe`
+      description: >-
+        `python jeedom_smart_export.py probe` résume la topologie détectée. Collez la
+        sortie du terminal — pas le fichier `probe/suggested-config.yaml`, qui peut
+        contenir des chemins et des noms de containers propres à votre installation.
+      render: shell
+    validations:
+      required: false
+
+  - type: input
+    id: version
+    attributes:
+      label: Version de l'outil
+      description: "`exporter/__init__.py:__version__`, ou le champ « Outil » du MANIFEST.json d'un export."
+      placeholder: "0.7.0"
+    validations:
+      required: true
+
+  - type: input
+    id: jeedom
+    attributes:
+      label: Version de Jeedom et système hôte
+      placeholder: "Jeedom 4.6.1, Raspberry Pi 5, Debian 12"
+    validations:
+      required: true
+
+  - type: input
+    id: plugins
+    attributes:
+      label: Plugins concernés et leur version
+      description: Surtout `zwavejs` et `z2m`, dont les changements de version expliquent beaucoup de surprises.
+      placeholder: "zwavejs 2.3.1 (Zwave-JS-UI 9.14), z2m 2.1.0 (Zigbee2MQTT 1.42)"
+    validations:
+      required: false
+
+  - type: dropdown
+    id: execution
+    attributes:
+      label: Où tourne l'outil
+      options:
+        - Depuis un poste, en SSH vers Jeedom
+        - Directement sur la machine qui héberge Jeedom
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: verifications
+    attributes:
+      label: Vérifications
+      options:
+        - label: J'ai lu [docs/DEPANNAGE.md](https://github.com/fgallnii/jeedomSmartExport/blob/main/docs/DEPANNAGE.md), qui recense les symptômes déjà rencontrés.
+          required: true
+        - label: Ce rapport ne contient aucun identifiant, clé radio, ni donnée personnelle.
+          required: true

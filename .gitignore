@@ -1,0 +1,43 @@
+# Secrets et config locale — ne JAMAIS committer
+config.yaml
+.env
+secrets/
+*.pem
+*.key
+
+# Intentions rédigées à la main : décrivent l'installation réelle
+intentions.yaml
+
+# Sorties d'export
+# Si tu actives output.git_commit pour versionner la doc Markdown, retire cette
+# ligne et remplace-la par des exclusions ciblées (*.tar.gz, *.sql.gz, raw/).
+export/
+probe/
+*.tar.gz
+*.sql
+*.sql.gz
+*.nvm
+*.bin
+
+# Journaux d'exécution : chemins locaux, identifiants de réseau radio,
+# noms d'équipements de l'installation
+*.log
+
+# Cache des rédactions LLM (reconstructible, mais volumineux)
+.cache/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+
+# Systèmes de fichiers et éditeurs
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp

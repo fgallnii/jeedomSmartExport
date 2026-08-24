@@ -1,0 +1,210 @@
+# ============================================================================
+#  jeedomSmartExport — configuration
+#  Copie ce fichier en `config.yaml` puis remplis les champs.
+#  `config.yaml` est gitignoré : c'est le SEUL endroit où tu mets des secrets.
+#
+#  Tous les champs marqués [AUTO] peuvent rester vides : la commande
+#      python jeedom_smart_export.py probe
+#  les détecte et écrit les valeurs dans probe/suggested-config.yaml,
+#  qu'il te suffit de recopier ici.
+# ============================================================================
+
+jeedom:
+  url: http://192.168.1.4
+  # Clé API JSON-RPC : Réglages > Système > Configuration > onglet API > "Clé API"
+  api_key: ""
+  # Mettre false si HTTPS avec certificat auto-signé
+  verify_tls: true
+  # Chemin d'installation sur le serveur (Debian standard = /var/www/html)
+  install_path: /var/www/html
+  # [AUTO] renseigné par probe : version, OS, type d'install (docker/native/box)
+  version: ""
+
+ssh:
+  enabled: true
+  # auto    : mode local si `host` est vide, « localhost » ou une adresse de boucle,
+  #           sinon SSH. C'est ce qui permet de faire tourner l'outil directement sur
+  #           la machine qui héberge Jeedom, sans SSH vers elle-même.
+  # local   : force l'exécution sur place
+  # distant : force le SSH, même vers localhost
+  mode: auto
+  host: 192.168.1.4
+  port: 22
+  user: root
+  # Renseigne SOIT password SOIT key_file
+  password: ""
+  # Windows : C:\Users\toi\.ssh\id_ed25519   —   Linux/macOS : ~/.ssh/id_ed25519
+  key_file: ""
+  key_passphrase: ""
+  # auto = teste si sudo est nécessaire et disponible sans mot de passe
+  sudo: auto            # auto | always | never
+  sudo_password: ""
+
+database:
+  # Laisse tout vide : les identifiants sont lus automatiquement sur le serveur
+  # dans <install_path>/core/config/common.config.php via SSH.
+  host: ""
+  port: 3306
+  name: ""
+  user: ""
+  password: ""
+  # Dump séparé de l'historique de mesures (peut peser plusieurs Go)
+  dump_history: false
+  history_tables: [history, historyArch]
+
+zwave_js_ui:
+  enabled: true
+  url: http://192.168.1.4:8091
+  # Identifiants de l'interface Zwave-JS-UI. Fortement recommandés : ils donnent
+  # accès à l'API socket.io, qui fournit les vrais noms fabricant/produit, l'état
+  # des nœuds, les groupes d'association nommés, la qualité radio, et permet de
+  # déclencher une sauvegarde NVM. Sans eux, l'export se replie sur le cache du
+  # store : complet mais limité aux identifiants numériques.
+  # (Les routes REST en GET sont inatteignables : un middleware sert le SPA avant
+  # elles. C'est donc socket.io ou rien.)
+  username: ""
+  password: ""
+  # [AUTO] dossier de données du plugin, détecté par probe.
+  # Constaté sur Jeedom 4.6 : /var/www/html/plugins/zwavejs/data/store
+  store_path: ""
+  # [AUTO] nom du container Docker — reste vide dans le cas standard où le
+  # service est embarqué dans le plugin Jeedom
+  docker_container: ""
+  # Sauvegarde NVM de la clé (indispensable si elle grille) :
+  #   true    → déclenchée si la plus récente dépasse nvm_max_age_days
+  #   always  → déclenchée à chaque export
+  #   false   → jamais (on rapatrie seulement l'existante)
+  # Le déclenchement rend la radio Z-Wave indisponible quelques secondes.
+  nvm_backup: true
+  nvm_max_age_days: 7
+  # Validation des images NVM par @zwave-js/nvmedit, la bibliothèque de zwave-js
+  # installée avec le plugin. Elle convertit l'image en JSON pour vérifier qu'elle
+  # est lisible et compter les nœuds qu'elle contient réellement.
+  # L'opération lit un fichier et n'accède JAMAIS au contrôleur : aucun risque pour
+  # la clé en production. auto = valider si l'outil est présent.
+  nvm_validate: auto
+
+zigbee2mqtt:
+  enabled: true
+  url: http://192.168.1.4:8080
+  # La collecte se fait par MQTT (topics retenus bridge/info, bridge/devices…),
+  # le frontend ne servant qu'à confirmer la présence du service.
+  base_topic: zigbee2mqtt
+  # Token du frontend si `frontend.auth_token` est défini dans configuration.yaml
+  auth_token: ""
+  # [AUTO] dossier de données du plugin, détecté par probe. Contient
+  # configuration.yaml (clé réseau), database.db et coordinator_backup.json.
+  # Constaté sur Jeedom 4.6 : /var/www/html/plugins/z2m/data
+  data_path: ""
+  # [AUTO] nom du container Docker — vide si le service est embarqué dans le plugin
+  docker_container: ""
+
+mqtt:
+  # Broker utilisé par Zigbee2MQTT : indispensable à l'export Zigbee.
+  # Si host est vide, l'hôte est déduit de zigbee2mqtt.url.
+  host: 192.168.1.4
+  port: 1883
+  username: ""
+  password: ""
+  # Sauvegarde en plus la configuration du broker (mosquitto) via SSH.
+  # Activé par défaut : Zigbee2MQTT, Zwave-JS-UI et le plugin mqtt2 en dépendent,
+  # et les ACL/mots de passe du broker font partie du fonctionnel à restaurer.
+  enabled: true
+  config_paths: [/etc/mosquitto]
+
+filesystem:
+  # Déclenche la sauvegarde native Jeedom et rapatrie l'archive .tar.gz
+  native_backup: true
+  # Chemins additionnels à archiver (relatifs à install_path si non absolus).
+  # Les jokers sont développés sur le serveur.
+  # Volontairement ciblé : `plugins` en entier ajouterait ~1,3 Go de node_modules,
+  # déjà couverts par la sauvegarde native et inutiles pour reprovisionner.
+  extra_paths:
+    - core/config
+    - data
+    - plugins/*/data
+    - plugins/*/config
+    # convertisseurs externes et gabarits livrés par les plugins
+    - plugins/*/core/config
+  # Motifs exclus des archives
+  exclude:
+    - "*/log/*"
+    - "*/logs/*"
+    - "*/tmp/*"
+    - "*/cache/*"
+    - "*/node_modules/*"
+    - "*.log"
+    # archives déjà constituées par les plugins (doublons volumineux)
+    - "*/data/backup/*.zip"
+
+output:
+  path: ./export
+  # timestamped = export/2026-08-18_1530/ + lien "latest"
+  # overwrite   = export/current/ écrasé à chaque run (pratique pour git diff)
+  layout: timestamped
+  keep_last: 5
+  # Commit git automatique de la doc Markdown après export
+  git_commit: false
+
+secrets:
+  # separate = .md et .json avec secrets masqués (****) + secrets réels isolés
+  #            dans un unique fichier chmod 600
+  # clear    = tout en clair (dossier d'export entièrement sensible)
+  # masked   = aucun secret exporté (reprovisionnement Z-Wave S2 impossible)
+  mode: separate
+  file: secrets/secrets.yaml
+
+privacy:
+  # Masque les coordonnées GPS du domicile dans la doc Markdown
+  redact_gps: false
+  # Masque les noms de personnes détectés (users Jeedom, présence, géoloc)
+  redact_names: false
+  # Chaînes supplémentaires à remplacer partout dans l'export
+  # (SSID, IP publique, nom de domaine DynDNS, adresse postale...)
+  extra_redactions: []
+
+plugins:
+  # Plugins Jeedom porteurs de configuration à documenter spécifiquement.
+  # Laisse vide pour traiter automatiquement TOUS les plugins installés.
+  focus: []
+  # Exporte le code des scénarios et des scripts (recommandé)
+  export_scenario_code: true
+
+llm:
+  # Rédaction de la documentation fonctionnelle par Claude, à la demande :
+  #   python jeedom_smart_export.py analyse --enrichir
+  # Sans clé, l'analyse reste utilisable : elle produit les dépendances et un
+  # rôle déduit, sans la prose.
+  enabled: false
+  # anthropic (défaut), bedrock pour passer par Amazon Bedrock,
+  # ou ollama pour un modèle local (rien ne sort de la machine, coût nul).
+  provider: anthropic
+  # Bedrock : région où le modèle est activé, et profil AWS éventuel.
+  # La clé d'API Bedrock se met dans `api_key` ci-dessous ; à défaut, la chaîne
+  # d'authentification AWS habituelle est utilisée (AWS_ACCESS_KEY_ID, profil…).
+  aws_region: ""
+  aws_profile: ""
+  # Clé d'API de la console (platform.claude.com), envoyée en en-tête x-api-key.
+  # Laisser vide pour utiliser ANTHROPIC_API_KEY, ou un profil `ant auth login`
+  # que le SDK résout tout seul.
+  # À noter : CLAUDE_CODE_OAUTH_TOKEN, produit par `claude setup-token`, est le
+  # justificatif de Claude Code — le SDK ne le lit pas, il ne convient pas ici.
+  api_key: ""
+  # Jeton porteur, uniquement si vous passez par une passerelle LLM qui
+  # s'authentifie en Authorization: Bearer. Sinon laisser vide.
+  auth_token: ""
+  # Point d'entrée alternatif (passerelle, mandataire). Vide = API Anthropic.
+  base_url: ""
+  model: claude-opus-5
+  # low | medium | high | xhigh | max — « medium » suffit pour de la rédaction
+  # documentaire ; « high » nuance davantage, pour environ deux fois le coût.
+  effort: medium
+  # Chaque réponse est mise en cache ici, indexée par les faits envoyés :
+  # relancer l'enrichissement sur un export inchangé ne coûte rien.
+  cache_dir: .cache/llm
+  # Fournisseur ollama uniquement. num_ctx doit couvrir préfixe + faits + réponse,
+  # sinon le début du prompt est tronqué silencieusement. keep_alive garde le modèle
+  # chargé, donc son cache de contexte : sans lui chaque fiche repaie l'ingestion
+  # du préfixe (114 s mesurées sur un M1, contre 3 à 5 s à chaud).
+  num_ctx: 24576
+  keep_alive: 30m

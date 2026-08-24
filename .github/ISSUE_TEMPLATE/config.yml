@@ -1,0 +1,12 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Faille de sécurité
+    url: https://github.com/fgallnii/jeedomSmartExport/security/advisories/new
+    about: >-
+      N'ouvrez pas d'issue publique pour une vulnérabilité. Passez par le
+      formulaire privé de GitHub.
+  - name: Question d'usage ou de configuration
+    url: https://github.com/fgallnii/jeedomSmartExport/discussions
+    about: >-
+      Pour « comment faire pour… », préférez les Discussions. Consultez d'abord
+      docs/CONFIGURATION.md et docs/DEPANNAGE.md.

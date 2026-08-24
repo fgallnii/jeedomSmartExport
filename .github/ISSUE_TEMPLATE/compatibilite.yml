@@ -1,0 +1,57 @@
+name: Matériel ou plugin non couvert
+description: Un plugin, un contrôleur radio ou une topologie que l'outil ne sait pas lire
+labels: ["compatibilité"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        L'outil couvre ce qu'il a pu voir : une installation Jeedom, un contrôleur
+        Z-Wave via Zwave-JS-UI, un coordinateur Zigbee via Zigbee2MQTT. Tout le reste
+        est un angle mort, et le signaler est utile même sans correctif à proposer.
+
+        > ⚠️ **Aucune donnée réelle** : ni `config.yaml`, ni `secrets/`, ni export brut.
+        > Décrivez la forme de la donnée, pas la donnée.
+
+  - type: input
+    id: quoi
+    attributes:
+      label: Quel plugin, matériel ou topologie
+      placeholder: "Plugin Zwave classique (openzwave), ou Zigbee via ZHA plutôt que Zigbee2MQTT"
+    validations:
+      required: true
+
+  - type: textarea
+    id: comportement
+    attributes:
+      label: Que fait l'outil aujourd'hui
+      description: Étape ignorée, données vides, erreur ? La sortie de `probe` est le meilleur résumé.
+      render: shell
+    validations:
+      required: true
+
+  - type: textarea
+    id: source
+    attributes:
+      label: Où vit la donnée
+      description: >-
+        C'est le point décisif. Chemin sur le serveur, table SQL, endpoint d'API,
+        topic MQTT — et comment vous le savez. Voir
+        [docs/PROTOCOLES.md](https://github.com/fgallnii/jeedomSmartExport/blob/main/docs/PROTOCOLES.md)
+        pour le niveau de détail utile.
+      placeholder: |
+        Le store est un LevelDB sous /var/www/html/plugins/openzwave/data/,
+        et non un JSON comme chez zwavejs.
+    validations:
+      required: false
+
+  - type: dropdown
+    id: aide
+    attributes:
+      label: Pouvez-vous aider à tester
+      description: Un accès à une installation différente vaut plus qu'un correctif à l'aveugle.
+      options:
+        - "Oui, je peux tester des correctifs sur mon installation"
+        - "Oui, je peux même proposer une pull request"
+        - "Non, je signale seulement"
+    validations:
+      required: true

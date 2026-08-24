@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>jeedomSmartExport — sauvegarder et comprendre son installation Jeedom</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Condensed:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&display=swap">
+<style>
+  :root {
+    --encre: #16181C;
+    --gris: #55595F;
+    --trait: #D8D5CE;
+    --papier: #FFFFFF;
+    --creux: #F4F2ED;
+    --petrole: #1B646C;
+    --braise: #9A4A16;
+    --mousse: #35683F;
+    --titre: "IBM Plex Sans Condensed", Arial, sans-serif;
+    --texte: "Newsreader", Georgia, serif;
+    --mono: "IBM Plex Mono", Consolas, monospace;
+  }
+  @page { size: A4; margin: 15mm 14mm 13mm; }
+  * { box-sizing: border-box; }
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body {
+    margin: 0; background: var(--papier); color: var(--encre);
+    font-family: var(--texte); font-size: 10.5pt; line-height: 1.5;
+  }
+  p { margin: 0 0 7pt; }
+  strong { font-weight: 600; }
+  code, .mono { font-family: var(--mono); font-size: .86em; }
+
+  /* ── couverture ─────────────────────────────────────────── */
+  .couverture { border-bottom: 2pt solid var(--encre); padding-bottom: 10pt; margin-bottom: 14pt; }
+  .surtitre {
+    font-family: var(--titre); font-size: 8pt; font-weight: 600; letter-spacing: .16em;
+    text-transform: uppercase; color: var(--gris); margin: 0 0 6pt;
+  }
+  h1 {
+    font-family: var(--mono); font-weight: 500; font-size: 28pt; letter-spacing: -.02em;
+    margin: 0; line-height: 1;
+  }
+  h1 .attenue { color: var(--gris); }
+  .accroche { font-size: 12.5pt; line-height: 1.45; margin: 9pt 0 0; max-width: 52em; }
+
+  /* ── titres ─────────────────────────────────────────────── */
+  h2 {
+    font-family: var(--titre); font-weight: 700; font-size: 15pt; margin: 16pt 0 5pt;
+    break-after: avoid; letter-spacing: -.005em;
+  }
+  h2 .numero { color: var(--petrole); font-family: var(--mono); font-size: 12pt; margin-right: 6pt; }
+  h3 {
+    font-family: var(--titre); font-weight: 600; font-size: 11pt; margin: 11pt 0 4pt;
+    break-after: avoid;
+  }
+  .chapo { color: var(--gris); font-size: 10pt; margin: 0 0 8pt; }
+
+  /* ── mise en page ───────────────────────────────────────── */
+  .deux { display: grid; grid-template-columns: 1fr 1fr; gap: 12pt; }
+  .encart {
+    border: .5pt solid var(--trait); background: var(--creux); padding: 8pt 10pt;
+    break-inside: avoid; margin: 0 0 8pt;
+  }
+  .encart.alerte { border-left: 2.5pt solid var(--braise); background: #FBF3EC; }
+  .encart.appui { border-left: 2.5pt solid var(--petrole); background: #EDF4F5; }
+  .encart h3 { margin-top: 0; }
+  .encart p:last-child, .encart ul:last-child { margin-bottom: 0; }
+
+  table { border-collapse: collapse; width: 100%; font-size: 9pt; break-inside: avoid; margin: 0 0 8pt; }
+  /* Un tableau long doit pouvoir se couper, sinon il laisse une page à moitié vide. */
+  table.long { break-inside: auto; }
+  table.long tr { break-inside: avoid; }
+  th, td { text-align: left; padding: 4pt 6pt; border-bottom: .5pt solid var(--trait); vertical-align: top; }
+  thead th {
+    font-family: var(--titre); font-size: 7.5pt; letter-spacing: .1em; text-transform: uppercase;
+    color: var(--gris); font-weight: 600; background: var(--creux); border-bottom: .5pt solid var(--encre);
+  }
+  td.mono, td .k { font-family: var(--mono); font-size: 8.4pt; }
+  td.n { font-family: var(--mono); text-align: right; font-variant-numeric: tabular-nums; }
+
+  ul { margin: 0 0 7pt; padding-left: 14pt; }
+  li { margin-bottom: 3pt; }
+
+  .releve {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: .5pt;
+    background: var(--trait); border: .5pt solid var(--trait); margin: 12pt 0 0;
+    break-inside: avoid;
+  }
+  .releve div { background: var(--papier); padding: 6pt 8pt; }
+  .releve dt {
+    font-family: var(--titre); font-size: 7pt; letter-spacing: .1em; text-transform: uppercase;
+    color: var(--gris); font-weight: 600;
+  }
+  .releve dd { margin: 3pt 0 0; font-family: var(--mono); font-size: 14pt; letter-spacing: -.02em; }
+
+  .extrait {
+    font-family: var(--mono); font-size: 8pt; line-height: 1.55; background: var(--creux);
+    border: .5pt solid var(--trait); padding: 7pt 9pt; margin: 0 0 8pt;
+    white-space: pre-wrap; break-inside: avoid;
+  }
+  .legende { font-size: 8.5pt; color: var(--gris); margin: -4pt 0 10pt; }
+  .puce { color: var(--petrole); font-weight: 600; }
+  .oui { color: var(--mousse); font-weight: 600; }
+  .non { color: var(--braise); font-weight: 600; }
+  .encart.souple { break-inside: auto; }
+  table.etapes { break-inside: auto; }
+  table.etapes tr { break-inside: avoid; }
+  table.etapes td:first-child { white-space: nowrap; }
+  .deux.compact ul { font-size: 9.5pt; line-height: 1.4; }
+  .deux.compact li { margin-bottom: 2pt; }
+  footer {
+    margin-top: 14pt; padding-top: 7pt; border-top: .5pt solid var(--trait);
+    font-size: 8.5pt; color: var(--gris);
+  }
+</style>
+</head>
+<body>
+
+<header class="couverture">
+  <p class="surtitre">Logiciel libre (MIT) · Jeedom 4.4 et suivants · Python 3</p>
+  <h1>jeedom<span class="attenue">SmartExport</span></h1>
+  <p class="accroche">
+    Sauvegarder son installation domotique, c'est utile le jour où la carte SD lâche.
+    Mais si une clé radio meurt, ou s'il faut expliquer à quelqu'un — ou à soi-même,
+    deux ans plus tard — pourquoi ce volet se ferme à 22 h 30, une archive ne sert à
+    rien. Cet outil ne fait donc pas que sauvegarder : il documente le fonctionnement,
+    du plus fonctionnel au plus technique, jusqu'aux paramètres écrits dans chaque
+    module radio. De quoi restaurer sur Jeedom, ou <strong>reconstruire le même
+    fonctionnel ailleurs</strong> — sur Home Assistant, par exemple.
+  </p>
+  <dl class="releve">
+    <div><dt>Un export complet</dt><dd>30 s</dd></div>
+    <div><dt>Fichiers produits</dt><dd>888</dd></div>
+    <div><dt>Écrit sur le serveur</dt><dd>rien</dd></div>
+    <div><dt>Dépendances tracées</dt><dd>1 188</dd></div>
+  </dl>
+</header>
+
+<h2><span class="numero">1</span>Le problème que ça résout</h2>
+<p class="chapo">Trois questions auxquelles une sauvegarde classique ne répond pas.</p>
+
+<div class="deux">
+  <div>
+    <h3>« À quoi sert cet équipement ? »</h3>
+    <p>
+      Une installation qui vit depuis cinq ans accumule des équipements dont on a
+      oublié le rôle. Lesquels peut-on supprimer sans rien casser ? Jeedom ne le dit
+      pas : l'information est éparpillée dans le code des scénarios, les calculs des
+      virtuels et les configurations de plugins.
+    </p>
+    <h3>« Comment était réglé ce module ? »</h3>
+    <p>
+      Les paramètres d'un module Z-Wave — temps d'alimentation du moteur, seuils,
+      calibration — vivent dans le module lui-même. Il grille, et vous découvrez que
+      personne ne les avait notés.
+    </p>
+  </div>
+  <div>
+    <h3>« Et si je changeais de solution ? »</h3>
+    <p>
+      Passer à Home Assistant ou à autre chose demande de savoir ce que <em>fait</em>
+      l'installation, pas seulement ce qu'elle contient. Le matériel se rebranche en
+      une soirée ; ce sont les cinq ans de réglages et de logique qui se perdent. Cet
+      outil produit précisément ce qui manque dans ce cas : l'inventaire exploitable
+      par une machine, les réglages de chaque module, et les chaînes fonctionnelles.
+    </p>
+    <div class="encart appui">
+      <h3>Le principe</h3>
+      <p>
+        Deux façons de l'utiliser, au choix : <strong>depuis votre poste</strong>
+        — Windows, Linux ou macOS, c'est du Python — en se connectant en SSH et en HTTP
+        à la box ; ou <strong>directement sur la machine qui héberge Jeedom</strong>,
+        VM ou Raspberry Pi. Dans les deux cas il n'écrit rien sur le serveur : dumps et
+        archives sont produits en flux, sans fichier temporaire sur la carte SD.
+      </p>
+    </div>
+  </div>
+</div>
+
+<h2><span class="numero">2</span>Ce que vous obtenez</h2>
+<p class="chapo">Une arborescence numérotée, lisible par un humain comme par une IA.</p>
+
+<table class="long">
+  <thead><tr><th>Section</th><th>Contenu</th></tr></thead>
+  <tbody>
+    <tr><td class="mono">00-systeme</td><td>version du cœur, matériel et OS de la machine, <strong>quel dongle radio sur quel port stable</strong>, services, configuration complète de chaque plugin, tâches planifiées, Design et vues, fonctions PHP personnalisées</td></tr>
+    <tr><td class="mono">01-lieux</td><td>arborescence des pièces avec leurs équipements</td></tr>
+    <tr><td class="mono">02-equipements</td><td>une fiche par équipement : identité, marque, modèle, toutes les commandes, et la configuration réelle du module radio</td></tr>
+    <tr><td class="mono">03-scenarios</td><td>déclencheurs, conditions, actions et code, avec les références résolues en noms lisibles</td></tr>
+    <tr><td class="mono">04-variables</td><td>valeur, et qui l'écrit, qui la lit</td></tr>
+    <tr><td class="mono">06-zwave</td><td>contrôleur, nœuds, paramètres de chaque module, associations, <strong>sauvegardes NVM de la clé</strong></td></tr>
+    <tr><td class="mono">07-zigbee</td><td>coordinateur, canal, PAN ID, périphériques, <strong>sauvegarde de l'identité réseau</strong></td></tr>
+    <tr><td class="mono">08-base-de-donnees</td><td>dump de configuration et dump d'historique, séparés</td></tr>
+    <tr><td class="mono">09-filesystem</td><td>sauvegarde native Jeedom et archive ciblée des configurations</td></tr>
+    <tr><td class="mono">10-reprovisioning</td><td>guide de reconstruction, inventaire CSV, table de correspondance</td></tr>
+  </tbody>
+</table>
+
+<h3>Un exemple : la fiche d'un volet roulant</h3>
+<p>
+  Le module est un Fibaro FGRM222. Voici ce que la fiche contient — les valeurs
+  réellement écrites dans le module, avec leur libellé et leur défaut :
+</p>
+<div class="extrait">| N° | Libellé                           | Valeur | Défaut | Plage
+| 12 | Turning Time/delay Time           |    150 |    150 | 0 … 65535
+| 13 | Lamellas Positioning Mode         |      1 |      1 | 0 … 2
+| 18 | Motor Operation Detection         |      0 |     10 | 0 … 255
+| 22 | Motor Operation Time              |     25 |     10 | 0 … 65535
+| 29 | Forced Roller Shutter Calibration |      0 |      0 | 0 … 1</div>
+<p class="legende">
+  Dix-neuf paramètres pour ce volet, soixante-deux pour un variateur d'éclairage.
+  Ce tableau suffit à configurer un module de remplacement à l'identique.
+</p>
+
+<h2><span class="numero">3</span>Comprendre le fonctionnel, pas seulement l'inventaire</h2>
+<p class="chapo">
+  Une commande optionnelle reconstitue le graphe de dépendances de toute
+  l'installation, hors ligne, à partir de l'export.
+</p>
+<p>
+  Jeedom mélange les formes de référence : identifiants numériques
+  <code>#1234#</code>, noms conviviaux <code>#[Pièce][Équipement][Commande]#</code>,
+  appels dans le code PHP, lectures et écritures de variables. L'analyse les résout
+  toutes, dans les deux sens, et affiche partout l'identifiant <em>et</em> le nom
+  lisible.
+</p>
+
+<h3>Ce que ça met au jour</h3>
+<p>
+  Sur l'installation qui a servi de terrain — 198 équipements, 72 scénarios — l'analyse
+  a révélé une architecture en <strong>quatre étages</strong> que rien dans Jeedom ne
+  déclare : le capteur physique, un équipement virtuel qui en expose une vue
+  fonctionnelle, un agrégat de pièce, un agrégat de zone. Jusqu'à sept niveaux de
+  dérivation.
+</p>
+<div class="extrait">_Entree Porte      capteur Zigbee, remonte « Ouverture »
+      ↓
+Entrée Porte       virtuel : traduit en « Présence »
+      ↓
+ENTREE             agrégat de pièce
+      ↓
+RDC SUD → RDC → MAISON      agrégats de zone
+      ↓
+scénario « Fermer Volets »</div>
+<p class="legende">
+  Douze scénarios dépendent, au bout du compte, de ce seul capteur de porte. Chaque
+  fiche d'équipement le dit désormais noir sur blanc.
+</p>
+
+<div class="deux">
+  <div class="encart">
+    <h3>Les variables deviennent lisibles</h3>
+    <p>
+      L'analyse distingue écriture et lecture. Une variable écrite par seize scénarios
+      et lue par un seul, c'est une file d'attente de notifications — et ça se voit
+      d'un coup d'œil au lieu de se deviner en lisant seize scénarios.
+    </p>
+  </div>
+  <div class="encart">
+    <h3>Ce qui ne sert plus apparaît</h3>
+    <p>
+      Vingt-cinq équipements que rien ne référence, quatre variables jamais lues, une
+      variable manipulée par un scénario alors qu'elle n'existe pas en base, six
+      références construites à l'exécution — signalées comme telles plutôt que
+      devinées.
+    </p>
+  </div>
+</div>
+
+<h3>Et si on veut de la vraie prose</h3>
+<p>
+  Le graphe établit les faits ; il ne les met pas en mots. Avec une clé API Claude,
+  l'outil fait rédiger la documentation fonctionnelle en deux passes : un premier
+  appel voit l'inventaire complet et produit une compréhension d'ensemble
+  — organisation, sous-systèmes, conventions, dépendances critiques — puis chaque
+  équipement, scénario et variable est rédigé avec cette compréhension en contexte.
+</p>
+<div class="encart appui">
+  <h3>La dépense est chiffrée avant d'être engagée</h3>
+  <p>
+    Un mode simulation construit tous les prompts et annonce le coût sans rien
+    appeler : <strong>environ 4 $</strong> pour les 270 éléments d'une installation de
+    cette taille, <strong>0,23 $</strong> pour un essai à trois éléments. Chaque
+    réponse est mise en cache sur disque : relancer ne coûte rien. Et sans clé API,
+    l'analyse reste utile — elle produit les dépendances et un rôle déduit.
+  </p>
+</div>
+
+<h2><span class="numero">4</span>Le jour où une clé radio meurt</h2>
+<p class="chapo">C'est le scénario qui a motivé l'outil, et les deux protocoles n'y répondent pas pareil.</p>
+
+<table>
+  <thead><tr><th>Élément</th><th>Dans la sauvegarde de la clé Z-Wave</th><th>Où le retrouver sinon</th></tr></thead>
+  <tbody>
+    <tr><td>Identité du réseau, table des nœuds</td><td class="oui">oui</td><td>nulle part : sans elle, tout réappairer</td></tr>
+    <tr><td>Clés de chiffrement</td><td class="oui">oui</td><td>fichier de secrets de l'export</td></tr>
+    <tr><td>Réglages de chaque module</td><td class="non">non</td><td>ils vivent dans les modules ; documentés fiche par fiche</td></tr>
+    <tr><td>Noms et emplacements</td><td class="non">non</td><td>fichiers du plugin, repris dans l'export</td></tr>
+  </tbody>
+</table>
+<p>
+  L'outil rapatrie toutes les images NVM du contrôleur et peut en déclencher une
+  nouvelle si la plus récente est trop ancienne. Côté Zigbee, il récupère l'identité
+  réseau du coordinateur, la base des appairages et la configuration — de quoi
+  remettre une clé neuve sur le même réseau sans réappairer.
+</p>
+<p>
+  Et ces images ne sont pas seulement copiées : chacune est <strong>vérifiée</strong>
+  par la bibliothèque officielle de zwave-js, qui en donne le format, le réseau et le
+  nombre de nœuds réellement contenus. L'export annonce donc, image par image, si elle
+  est restaurable telle quelle — sans jamais solliciter la clé, qui n'est pas touchée.
+</p>
+<div class="encart alerte">
+  <h3>Un exemple de ce que ça révèle</h3>
+  <p>
+    Sur l'installation de test, la dernière sauvegarde NVM avait <strong>359
+    jours</strong>. Tout module appairé depuis un an aurait été perdu en cas de
+    remplacement de la clé. Personne ne le savait avant que l'outil ne l'affiche.
+  </p>
+</div>
+
+<h2><span class="numero">5</span>Reprovisionner : sur Jeedom, ou ailleurs</h2>
+<p class="chapo">
+  C'est la différence entre une sauvegarde et une documentation : l'une remet la même
+  machine debout, l'autre permet de repartir sur autre chose.
+</p>
+
+<div class="deux">
+  <div>
+    <h3>Sur Jeedom</h3>
+    <p>
+      La sauvegarde native, les dumps de base et le fichier de secrets suffisent à
+      remettre l'installation à l'identique. L'export fournit en plus le mode
+      opératoire : dans quel ordre restaurer, quoi vérifier ensuite, et les compteurs
+      à retrouver — tant d'équipements, tant de commandes, tant de scénarios.
+    </p>
+    <h3>Sur une autre solution</h3>
+    <p>
+      Home Assistant, Jeedom neuf, autre chose : l'export est conçu pour servir
+      d'entrant. Un inventaire en CSV donne pour chaque équipement sa pièce, sa marque,
+      son modèle, son protocole et son identifiant réseau. Une table de correspondance
+      relie l'équipement Jeedom au périphérique Zigbee ou au nœud Z-Wave.
+    </p>
+  </div>
+  <div>
+    <div class="encart appui">
+      <h3>Le détail qui rend la migration réaliste</h3>
+      <p>
+        Jeedom conserve dans chaque équipement l'identifiant <em>réseau</em> du module
+        — adresse IEEE côté Zigbee, numéro de nœud côté Z-Wave. Cet identifiant
+        survit au changement de logiciel.
+      </p>
+      <p>
+        En réutilisant les clés radio existantes — l'image mémoire du contrôleur
+        Z-Wave, l'identité réseau du coordinateur Zigbee — les équipements sont
+        immédiatement visibles par la nouvelle solution, <strong>sans réappairer un
+        seul module</strong>. Il ne reste qu'à recréer la logique, que l'export décrit
+        pièce par pièce et chaîne par chaîne.
+      </p>
+    </div>
+    <p>
+      Les paramètres relevés se transposent tels quels : ce sont ceux du matériel, pas
+      ceux de Jeedom. Le code PHP n'est pas portable, mais l'export documente la
+      <em>fonction</em> des scénarios — déclencheurs, conditions, actions, ordre.
+    </p>
+  </div>
+</div>
+
+<h2><span class="numero">6</span>Ce qu'il faut pour le faire tourner</h2>
+
+<div class="deux">
+  <div>
+    <table>
+      <thead><tr><th>Prérequis</th><th>Pourquoi</th></tr></thead>
+      <tbody>
+        <tr><td>Python 3</td><td>sur votre poste, ou sur la machine qui héberge Jeedom</td></tr>
+        <tr><td>Accès SSH à la box</td><td>dumps, archives, fichiers des plugins. Inutile en mode local</td></tr>
+        <tr><td>Clé API Jeedom</td><td>équipements, scénarios, commandes — requise dans les deux modes</td></tr>
+        <tr><td>Identifiants Zwave-JS-UI</td><td>noms produits réels, sauvegarde NVM</td></tr>
+        <tr><td><code>sudo</code> sur la box</td><td>fichiers de <code>www-data</code>, dumps de base</td></tr>
+        <tr><td>Clé API Claude <em>(facultatif)</em></td><td>rédaction de la documentation</td></tr>
+      </tbody>
+    </table>
+    <p>
+      Une commande <code>probe</code> teste tous les accès et détecte la topologie sans
+      rien modifier : versions, chemins des plugins, taille de la base, dongles
+      branchés. C'est par là qu'on commence. En mode local, il suffit de laisser
+      l'adresse de la box vide.
+    </p>
+  </div>
+  <div>
+    <h3>Sur la confidentialité</h3>
+    <p>
+      Clés de chiffrement radio, mots de passe de plugins et jetons d'API sont masqués
+      dans la documentation et regroupés dans un fichier séparé, en accès restreint,
+      hors du dossier partageable. Les archives et dumps, eux, restent en clair — c'est
+      la condition pour qu'ils soient restaurables : un dossier d'export se traite comme
+      un trousseau de clés, et l'export liste précisément les emplacements concernés.
+    </p>
+    <p>
+      Si la rédaction assistée est utilisée, ce qui part vers l'API est expurgé des
+      jetons, empreintes et numéros de téléphone trouvés dans le code des scénarios.
+    </p>
+  </div>
+</div>
+
+<h2><span class="numero">7</span>Ce que ça a trouvé sur une vraie installation</h2>
+<p class="chapo">
+  Mis au point contre une installation en production : Jeedom 4.6.1 sur Raspberry Pi 5,
+  198 équipements, 2 374 commandes, 72 scénarios, 49 nœuds Z-Wave, 40 Zigbee.
+</p>
+<table>
+  <thead><tr><th>Constat</th><th>Pourquoi ça compte</th></tr></thead>
+  <tbody>
+    <tr><td>Sauvegarde NVM vieille de 359 jours</td><td>un remplacement de clé Z-Wave aurait coûté un réappairage complet</td></tr>
+    <tr><td>Clé de chiffrement S0 laissée à sa valeur par défaut, publiquement connue</td><td>le trafic des modules concernés est déchiffrable à portée radio</td></tr>
+    <tr><td>Broker MQTT ouvert aux connexions anonymes sur le réseau local</td><td>lecture de l'état Zigbee et publication de commandes par n'importe qui</td></tr>
+    <tr><td>Un jeton d'API en dur dans le code d'un scénario</td><td>présent dans les sauvegardes, à traiter comme un secret</td></tr>
+    <tr><td>Un convertisseur Zigbee personnalisé hors des chemins sauvegardés</td><td>l'installation n'était pas reproductible sans lui</td></tr>
+    <tr><td>Vingt-cinq équipements que plus rien ne référence</td><td>du ménage possible, en connaissance de cause</td></tr>
+  </tbody>
+</table>
+
+<h2><span class="numero">8</span>Ce que l'outil ne fait pas</h2>
+<div class="deux compact">
+  <div>
+    <ul>
+      <li>Ce n'est pas une image disque : le système se réinstalle d'abord.</li>
+      <li>Il ne restaure pas tout seul : il fournit le nécessaire et le mode opératoire.</li>
+      <li>Il complète la sauvegarde native de Jeedom au lieu de la remplacer.</li>
+    </ul>
+  </div>
+  <div>
+    <ul>
+      <li>Les références construites dynamiquement sont signalées, jamais devinées.</li>
+      <li>Les rôles sont <em>déduits</em> quand rien n'est déclaré, avec un niveau de confiance.</li>
+      <li>Testé sur une seule installation : d'autres révéleront des cas non prévus.</li>
+    </ul>
+  </div>
+</div>
+
+<h2><span class="numero">9</span>Pour démarrer</h2>
+<p class="chapo">Quatre étapes, dans cet ordre. Les deux premières ne modifient rien.</p>
+
+<table class="etapes">
+  <thead><tr><th>Étape</th><th>Commande</th><th>Ce qui se passe</th></tr></thead>
+  <tbody>
+    <tr>
+      <td><strong>1.</strong> Renseigner les accès</td>
+      <td class="mono">config.yaml</td>
+      <td>l'adresse de la box, la clé API Jeedom, l'accès SSH. Un modèle commenté sert de formulaire</td>
+    </tr>
+    <tr>
+      <td><strong>2.</strong> Tester</td>
+      <td class="mono">probe</td>
+      <td>vérifie chaque accès, détecte les chemins des plugins, les dongles branchés, la taille de la base. N'écrit rien</td>
+    </tr>
+    <tr>
+      <td><strong>3.</strong> Exporter</td>
+      <td class="mono">export</td>
+      <td>trente secondes, et l'arborescence complète est sur votre poste</td>
+    </tr>
+    <tr>
+      <td><strong>4.</strong> Analyser</td>
+      <td class="mono">analyse</td>
+      <td>enrichit les fiches avec les dépendances. Ajouter <span class="k">--enrichir</span> pour la rédaction assistée, après un <span class="k">--simuler</span> qui en annonce le coût</td>
+    </tr>
+  </tbody>
+</table>
+
+<div class="encart appui souple">
+  <h3>Un conseil d'usage</h3>
+  <p>
+    Exportez avant de toucher à votre installation, puis après : un simple <em>diff</em>
+    entre les deux arborescences montre exactement ce que votre modification a changé.
+  </p>
+</div>
+
+<h2><span class="numero">10</span>En résumé</h2>
+<table>
+  <thead><tr><th>Besoin</th><th>Ce que l'outil apporte</th></tr></thead>
+  <tbody>
+    <tr>
+      <td><strong>Sauvegarder</strong></td>
+      <td>sauvegarde native, dumps de base séparés, archives de configuration, images
+      mémoire des clés radio et identité du réseau Zigbee — en trente secondes, sans
+      rien écrire sur la box</td>
+    </tr>
+    <tr>
+      <td><strong>Comprendre, côté fonctionnel</strong></td>
+      <td>à quoi sert chaque équipement, qui en dépend, ce qui casse s'il disparaît,
+      les chaînes du capteur jusqu'au scénario, et ce qui ne sert plus à rien</td>
+    </tr>
+    <tr>
+      <td><strong>Comprendre, côté technique</strong></td>
+      <td>les paramètres réellement écrits dans chaque module, les associations, les
+      endpoints et clusters, la configuration de chaque plugin, le matériel et ses
+      ports</td>
+    </tr>
+    <tr>
+      <td><strong>Restaurer sur Jeedom</strong></td>
+      <td>le nécessaire et le mode opératoire, dans l'ordre, avec les compteurs à
+      retrouver pour vérifier</td>
+    </tr>
+    <tr>
+      <td><strong>Repartir ailleurs</strong></td>
+      <td>inventaire exploitable par une machine, correspondance équipement ↔ module
+      radio, réglages transposables et logique documentée — de quoi reconstruire le
+      même fonctionnel sur Home Assistant ou autre, en réutilisant les clés radio pour
+      éviter tout réappairage</td>
+    </tr>
+  </tbody>
+</table>
+
+<footer>
+  Logiciel libre en Python sous licence MIT, sans dépendance exotique — SSH, MQTT, l'API de Jeedom et
+  celle de Zwave-JS-UI. Documentation complète fournie avec le code : installation,
+  configuration, protocoles, dépannage, confidentialité.
+</footer>
+
+</body>
+</html>

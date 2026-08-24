@@ -1,0 +1,951 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="Dossier technique de jeedomSmartExport : flux d'un export, interfaces Jeedom, Zwave-JS-UI et Zigbee2MQTT, confidentialité, et procédures de perte de clé radio.">
+<title>jeedomSmartExport — dossier technique</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%93%A1%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Condensed:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&display=swap">
+<style>
+  /* ── remise à zéro minimale (page autonome) ─────────────────── */
+  *, *::before, *::after { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  img, svg { max-width: 100%; }
+  button { font: inherit; color: inherit; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+  }
+
+  /* ── sélecteur de thème ─────────────────────────────────────── */
+  .theme-toggle {
+    float: right; margin-top: 4px; background: var(--surface); border: 1px solid var(--line);
+    color: var(--muted); font-family: var(--display); font-size: 12px; font-weight: 600;
+    letter-spacing: .1em; text-transform: uppercase; padding: 7px 12px; border-radius: 2px;
+    cursor: pointer; transition: color .15s, border-color .15s;
+  }
+  .theme-toggle:hover { color: var(--ink); border-color: var(--line-strong); }
+  .theme-toggle:focus-visible { outline: 2px solid var(--petrol); outline-offset: 3px; }
+
+  :root {
+    --ground: #FBFAF8;
+    --surface: #FFFFFF;
+    --sunken: #F3F1EC;
+    --line: #E2E0DA;
+    --line-strong: #CFCCC4;
+    --ink: #16181C;
+    --muted: #5C6068;
+    --petrol: #1F6F78;
+    --petrol-soft: #E4EFF0;
+    --ember: #A6511A;
+    --ember-soft: #F6EAE0;
+    --moss: #3B7449;
+    --moss-soft: #E7EFE8;
+    --shadow: 0 1px 2px rgba(22, 24, 28, .04), 0 8px 24px -16px rgba(22, 24, 28, .18);
+
+    --display: "IBM Plex Sans Condensed", "Helvetica Neue", Arial, sans-serif;
+    --body: "Newsreader", Georgia, "Times New Roman", serif;
+    --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --ground: #0F1216;
+      --surface: #161A20;
+      --sunken: #12161B;
+      --line: #262B33;
+      --line-strong: #39404A;
+      --ink: #E7E5E0;
+      --muted: #98A0A9;
+      --petrol: #5CB2B9;
+      --petrol-soft: #17282B;
+      --ember: #DE9052;
+      --ember-soft: #2A1F16;
+      --moss: #7CB289;
+      --moss-soft: #1B2620;
+      --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 10px 30px -18px rgba(0, 0, 0, .7);
+    }
+  }
+  :root[data-theme="dark"] {
+    --ground: #0F1216;
+    --surface: #161A20;
+    --sunken: #12161B;
+    --line: #262B33;
+    --line-strong: #39404A;
+    --ink: #E7E5E0;
+    --muted: #98A0A9;
+    --petrol: #5CB2B9;
+    --petrol-soft: #17282B;
+    --ember: #DE9052;
+    --ember-soft: #2A1F16;
+    --moss: #7CB289;
+    --moss-soft: #1B2620;
+    --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 10px 30px -18px rgba(0, 0, 0, .7);
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--ground);
+    color: var(--ink);
+    font-family: var(--body);
+    font-size: 17.5px;
+    line-height: 1.62;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--petrol); text-decoration-thickness: 1px; text-underline-offset: 2px; }
+  a:focus-visible, summary:focus-visible {
+    outline: 2px solid var(--petrol); outline-offset: 3px; border-radius: 2px;
+  }
+  code, .mono { font-family: var(--mono); font-size: .84em; }
+  code { background: var(--sunken); padding: .1em .34em; border-radius: 3px; }
+
+  /* ── trame générale ─────────────────────────────────────────── */
+  .shell { max-width: 1180px; margin: 0 auto; padding: 0 28px 96px; }
+  .cols { display: grid; grid-template-columns: 208px minmax(0, 1fr); gap: 56px; }
+  @media (max-width: 900px) { .cols { grid-template-columns: 1fr; gap: 32px; } }
+
+  /* ── en-tête ────────────────────────────────────────────────── */
+  header.masthead { border-bottom: 1px solid var(--line); margin-bottom: 44px; padding: 64px 0 34px; }
+  .eyebrow {
+    font-family: var(--display); font-weight: 600; font-size: 12px;
+    letter-spacing: .14em; text-transform: uppercase; color: var(--muted);
+  }
+  h1 {
+    font-family: var(--mono); font-weight: 500; font-size: clamp(34px, 5.2vw, 52px);
+    letter-spacing: -.02em; margin: 14px 0 0; line-height: 1.05; text-wrap: balance;
+  }
+  h1 .dim { color: var(--muted); }
+  .thesis {
+    max-width: 62ch; margin: 18px 0 0; font-size: 20px; line-height: 1.55; color: var(--ink);
+  }
+  .readout {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+    gap: 1px; margin-top: 38px; background: var(--line); border: 1px solid var(--line);
+  }
+  .readout div { background: var(--ground); padding: 14px 16px; }
+  .readout dt {
+    font-family: var(--display); font-size: 11px; letter-spacing: .12em;
+    text-transform: uppercase; color: var(--muted); font-weight: 600;
+  }
+  .readout dd {
+    margin: 6px 0 0; font-family: var(--mono); font-size: 21px;
+    font-variant-numeric: tabular-nums; letter-spacing: -.02em;
+  }
+
+  /* ── navigation ─────────────────────────────────────────────── */
+  nav.rail { position: sticky; top: 28px; align-self: start; }
+  nav.rail p {
+    font-family: var(--display); font-size: 11px; letter-spacing: .14em;
+    text-transform: uppercase; color: var(--muted); font-weight: 600;
+    margin: 0 0 12px; padding-bottom: 10px; border-bottom: 1px solid var(--line);
+  }
+  nav.rail ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 9px; }
+  nav.rail a {
+    font-family: var(--display); font-size: 14.5px; color: var(--ink);
+    text-decoration: none; display: block; line-height: 1.3;
+  }
+  nav.rail a:hover { color: var(--petrol); }
+  @media (max-width: 900px) { nav.rail { position: static; } }
+
+  /* ── sections ───────────────────────────────────────────────── */
+  main > section { margin: 0 0 68px; }
+  main > section > * { max-width: 66ch; }
+  main > section > .wide, main > section > figure, main > section > .panel { max-width: none; }
+  h2 {
+    font-family: var(--display); font-weight: 700; font-size: 27px; letter-spacing: -.005em;
+    margin: 0 0 4px; text-wrap: balance;
+  }
+  .kicker {
+    font-family: var(--display); font-size: 11px; letter-spacing: .14em;
+    text-transform: uppercase; color: var(--petrol); font-weight: 600; margin: 0 0 6px;
+  }
+  h3 {
+    font-family: var(--display); font-weight: 600; font-size: 18px; margin: 34px 0 8px;
+    letter-spacing: .005em;
+  }
+  p { margin: 0 0 14px; }
+  .lede { font-size: 19px; color: var(--ink); }
+  ul.plain { margin: 0 0 14px; padding-left: 1.1em; }
+  ul.plain li { margin-bottom: 7px; }
+
+  /* ── tableaux ───────────────────────────────────────────────── */
+  .scroll {
+    overflow-x: auto; border: 1px solid var(--line); background: var(--surface);
+    margin: 0 0 18px;
+  }
+  table { border-collapse: collapse; width: 100%; font-size: 15px; }
+  th, td { text-align: left; padding: 11px 15px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  thead th {
+    font-family: var(--display); font-size: 11px; letter-spacing: .11em; text-transform: uppercase;
+    color: var(--muted); font-weight: 600; background: var(--sunken); white-space: nowrap;
+  }
+  tbody tr:last-child td { border-bottom: none; }
+  td.mono, td .k { font-family: var(--mono); font-size: 13.5px; }
+  td.num { font-family: var(--mono); font-variant-numeric: tabular-nums; text-align: right; }
+  .tag {
+    display: inline-block; font-family: var(--display); font-size: 11px; font-weight: 600;
+    letter-spacing: .08em; text-transform: uppercase; padding: 2px 7px; border-radius: 2px;
+    white-space: nowrap;
+  }
+  .tag.ok { color: var(--moss); background: var(--moss-soft); }
+  .tag.warn { color: var(--ember); background: var(--ember-soft); }
+  .tag.info { color: var(--petrol); background: var(--petrol-soft); }
+
+  /* ── encarts ────────────────────────────────────────────────── */
+  .panel {
+    background: var(--surface); border: 1px solid var(--line); padding: 22px 24px;
+    box-shadow: var(--shadow); margin: 0 0 18px;
+  }
+  .panel.flag { border-left: 3px solid var(--ember); background: var(--ember-soft); box-shadow: none; }
+  .panel h3 { margin-top: 0; }
+  .panel p:last-child, .panel ul:last-child { margin-bottom: 0; }
+
+  .findings { display: grid; gap: 1px; background: var(--line); border: 1px solid var(--line); }
+  .findings article { background: var(--surface); padding: 20px 22px; }
+  .findings h3 { margin: 0 0 6px; font-size: 16.5px; }
+  .findings p { margin: 0; font-size: 16px; color: var(--ink); }
+  .findings .where {
+    display: block; font-family: var(--mono); font-size: 12.5px; color: var(--muted);
+    margin-top: 9px;
+  }
+  @media (min-width: 720px) { .findings { grid-template-columns: 1fr 1fr; } }
+
+  /* ── figures ────────────────────────────────────────────────── */
+  figure { margin: 26px 0; }
+  figure .frame {
+    border: 1px solid var(--line); background: var(--surface); padding: 20px;
+    overflow-x: auto; box-shadow: var(--shadow);
+  }
+  figure svg { display: block; max-width: 100%; height: auto; margin: 0 auto; color: var(--ink); }
+  figcaption { font-size: 15px; color: var(--muted); margin-top: 12px; max-width: 66ch; }
+  .svg-box { fill: var(--surface); stroke: var(--line-strong); }
+  .svg-box-accent { fill: var(--petrol-soft); stroke: var(--petrol); }
+  .svg-label { font-family: var(--display); font-size: 13px; font-weight: 600; fill: currentColor; }
+  .svg-sub { font-family: var(--mono); font-size: 11px; fill: currentColor; opacity: .62; }
+  .svg-edge { stroke: currentColor; stroke-width: 1.2; fill: none; opacity: .5; }
+  .svg-edge-accent { stroke: var(--petrol); stroke-width: 1.6; fill: none; }
+  .svg-edge-label { font-family: var(--mono); font-size: 10.5px; fill: var(--petrol); }
+  .svg-tip { fill: var(--petrol); }
+  .svg-num { font-family: var(--mono); font-size: 11px; fill: currentColor; opacity: .5; }
+
+  footer {
+    border-top: 1px solid var(--line); margin-top: 20px; padding-top: 26px;
+    font-size: 15px; color: var(--muted);
+  }
+  footer .files { font-family: var(--mono); font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="shell">
+  <header class="masthead">
+    <button type="button" id="theme" class="theme-toggle" aria-live="polite">
+      <span aria-hidden="true">◐</span> <span data-label>Thème</span>
+    </button>
+    <p class="eyebrow">Dossier technique · Jeedom 4.6.1 · Raspberry Pi 5</p>
+    <h1>jeedom<span class="dim">SmartExport</span></h1>
+    <p class="thesis">
+      Sauvegarder une installation domotique ne suffit pas : il faut pouvoir la
+      <em>reconstruire</em>. Cet outil produit à la fois les sauvegardes restaurables et la
+      documentation qui explique le fonctionnement — jusqu'aux paramètres écrits dans chaque
+      module radio.
+    </p>
+    <dl class="readout">
+      <div><dt>Fichiers produits</dt><dd>892</dd></div>
+      <div><dt>Durée</dt><dd>34 s</dd></div>
+      <div><dt>Étapes</dt><dd>7</dd></div>
+      <div><dt>Équipements</dt><dd>198</dd></div>
+      <div><dt>Paramètres Z-Wave</dt><dd>1 299</dd></div>
+      <div><dt>Volume</dt><dd>289 Mo</dd></div>
+      <div><dt>Dépendances</dt><dd>1 188</dd></div>
+    </dl>
+  </header>
+
+  <div class="cols">
+    <nav class="rail">
+      <p>Sommaire</p>
+      <ol>
+        <li><a href="#objet">Ce que l'outil produit</a></li>
+        <li><a href="#flux">Flux d'un export</a></li>
+        <li><a href="#etapes">Les sept étapes</a></li>
+        <li><a href="#sources">Sources et transports</a></li>
+        <li><a href="#constats">Constats de terrain</a></li>
+        <li><a href="#jointure">Jointure des sources</a></li>
+        <li><a href="#analyse">Analyse croisée</a></li>
+        <li><a href="#confidentialite">Confidentialité</a></li>
+        <li><a href="#cles">Perdre une clé radio</a></li>
+        <li><a href="#depot">Documentation du dépôt</a></li>
+      </ol>
+    </nav>
+
+    <main>
+      <section id="objet">
+        <p class="kicker">Objet</p>
+        <h2>Ce que l'outil produit</h2>
+        <p class="lede">
+          Trois choses distinctes, dans une seule arborescence : des sauvegardes
+          restaurables, une documentation lisible, et un guide de reconstruction.
+        </p>
+        <p>
+          Les sauvegardes sont classiques — dumps SQL séparés, archive native Jeedom, archive
+          ciblée des configurations. La documentation, elle, croise trois sources pour chaque
+          équipement : son identité dans Jeedom, son identité matérielle, et la configuration
+          réellement écrite dans le module. Un volet roulant Fibaro FGRM222 n'est pas décrit
+          comme « volet roulant » mais avec ses dix-neuf paramètres, dont le
+          <code>22 Motor Operation Time = 25</code> qui décide de la durée d'alimentation du
+          moteur.
+        </p>
+        <p>
+          C'est cette dernière couche qui permet le reprovisionnement : configurer un module de
+          remplacement à l'identique, ou reconstruire le fonctionnel sur une autre solution
+          domotique.
+        </p>
+      </section>
+
+      <section id="flux">
+        <p class="kicker">Mécanisme</p>
+        <h2>Flux d'un export</h2>
+        <p>
+          Sept étapes indépendantes écrivent dans une arborescence commune. Aucune ne peut
+          interrompre les autres : une exception est captée, consignée dans
+          <code>MANIFEST.json</code>, et l'export continue. Une sauvegarde partielle vaut mieux
+          qu'une sauvegarde interrompue.
+        </p>
+        <figure>
+          <div class="frame">
+            <svg viewBox="0 0 700 430" role="img" aria-label="Les sept étapes de l'export dans l'ordre, avec les données que Zigbee et Z-Wave transmettent à l'étape Jeedom et que Jeedom transmet à l'étape de reprovisionnement.">
+              <defs>
+                <marker id="tip" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
+                  <polygon class="svg-tip" points="0,1 7,4 0,7"></polygon>
+                </marker>
+              </defs>
+
+              <text class="svg-sub" x="180" y="16" text-anchor="end">écrit dans</text>
+              <text class="svg-sub" x="300" y="16" text-anchor="middle">étape</text>
+              <text class="svg-edge-label" x="470" y="16">run.data</text>
+
+              <text class="svg-sub" x="180" y="47" text-anchor="end">00-systeme/materiel.md</text>
+              <rect class="svg-box" x="200" y="24" width="200" height="40" rx="2"></rect>
+              <text class="svg-num" x="214" y="49">1</text>
+              <text class="svg-label" x="234" y="49">systeme</text>
+
+              <text class="svg-sub" x="180" y="103" text-anchor="end">07-zigbee/</text>
+              <rect class="svg-box-accent" x="200" y="80" width="200" height="40" rx="2"></rect>
+              <text class="svg-num" x="214" y="105">2</text>
+              <text class="svg-label" x="234" y="105">zigbee</text>
+
+              <text class="svg-sub" x="180" y="159" text-anchor="end">06-zwave/</text>
+              <rect class="svg-box-accent" x="200" y="136" width="200" height="40" rx="2"></rect>
+              <text class="svg-num" x="214" y="161">3</text>
+              <text class="svg-label" x="234" y="161">zwave</text>
+
+              <text class="svg-sub" x="180" y="215" text-anchor="end">00- à 05-</text>
+              <rect class="svg-box-accent" x="200" y="192" width="200" height="40" rx="2"></rect>
+              <text class="svg-num" x="214" y="217">4</text>
+              <text class="svg-label" x="234" y="217">jeedom</text>
+
+              <text class="svg-sub" x="180" y="271" text-anchor="end">08-base-de-donnees/</text>
+              <rect class="svg-box" x="200" y="248" width="200" height="40" rx="2"></rect>
+              <text class="svg-num" x="214" y="273">5</text>
+              <text class="svg-label" x="234" y="273">base</text>
+
+              <text class="svg-sub" x="180" y="327" text-anchor="end">09-filesystem/</text>
+              <rect class="svg-box" x="200" y="304" width="200" height="40" rx="2"></rect>
+              <text class="svg-num" x="214" y="329">6</text>
+              <text class="svg-label" x="234" y="329">filesystem</text>
+
+              <text class="svg-sub" x="180" y="383" text-anchor="end">10-reprovisioning/</text>
+              <rect class="svg-box-accent" x="200" y="360" width="200" height="40" rx="2"></rect>
+              <text class="svg-num" x="214" y="385">7</text>
+              <text class="svg-label" x="234" y="385">reprovisioning</text>
+
+              <path class="svg-edge-accent" d="M 400 100 C 452 100 452 206 404 206" marker-end="url(#tip)"></path>
+              <text class="svg-edge-label" x="458" y="128">par IEEE</text>
+
+              <path class="svg-edge-accent" d="M 400 156 C 500 156 500 218 404 218" marker-end="url(#tip)"></path>
+              <text class="svg-edge-label" x="506" y="184">par node ID</text>
+
+              <path class="svg-edge-accent" d="M 400 226 C 578 226 578 380 404 380" marker-end="url(#tip)"></path>
+              <text class="svg-edge-label" x="584" y="300">198 équipements</text>
+              <text class="svg-edge-label" x="584" y="316">croisés</text>
+
+              <line class="svg-edge" x1="300" y1="64" x2="300" y2="80"></line>
+              <line class="svg-edge" x1="300" y1="120" x2="300" y2="136"></line>
+              <line class="svg-edge" x1="300" y1="176" x2="300" y2="192"></line>
+              <line class="svg-edge" x1="300" y1="232" x2="300" y2="248"></line>
+              <line class="svg-edge" x1="300" y1="288" x2="300" y2="304"></line>
+              <line class="svg-edge" x1="300" y1="344" x2="300" y2="360"></line>
+            </svg>
+          </div>
+          <figcaption>
+            L'ordre n'est pas arbitraire : Zigbee et Z-Wave déposent la configuration réelle des
+            modules avant que l'étape Jeedom ne rédige les fiches d'équipement, qui l'intègrent.
+            Le reprovisionnement passe en dernier car il ne fait que croiser le travail des
+            autres. Demander une étape seule avec <code>--only</code> ajoute automatiquement
+            celles dont elle dépend.
+          </figcaption>
+        </figure>
+      </section>
+
+      <section id="etapes">
+        <p class="kicker">Découpage</p>
+        <h2>Les sept étapes</h2>
+        <p>
+          Chacune a ses prérequis, et se dégrade proprement quand ils manquent plutôt que
+          d'échouer.
+        </p>
+        <div class="scroll wide">
+          <table>
+            <thead>
+              <tr><th>Étape</th><th>Produit</th><th>Prérequis</th><th>Sans le prérequis</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="mono">systeme</td>
+                <td>Matériel, OS, dongles radio, PHP personnalisé</td>
+                <td>SSH</td>
+                <td>étape ignorée</td>
+              </tr>
+              <tr>
+                <td class="mono">zigbee</td>
+                <td>Réseau et périphériques Zigbee</td>
+                <td>MQTT, SSH</td>
+                <td>sans SSH : ni clé réseau ni backup coordinateur</td>
+              </tr>
+              <tr>
+                <td class="mono">zwave</td>
+                <td>Contrôleur, nœuds, paramètres, sauvegardes NVM</td>
+                <td>SSH, socket.io</td>
+                <td>sans identifiants : repli sur le cache du store, sans les noms produits</td>
+              </tr>
+              <tr>
+                <td class="mono">jeedom</td>
+                <td>Système, lieux, équipements, scénarios, variables</td>
+                <td>clé API, SQL</td>
+                <td>sans SQL : ni variables, ni configuration des plugins, ni tâches</td>
+              </tr>
+              <tr>
+                <td class="mono">base</td>
+                <td>Dumps configuration et historique séparés</td>
+                <td>SQL</td>
+                <td>étape ignorée</td>
+              </tr>
+              <tr>
+                <td class="mono">filesystem</td>
+                <td>Sauvegarde native et archive ciblée</td>
+                <td>SSH</td>
+                <td>étape ignorée</td>
+              </tr>
+              <tr>
+                <td class="mono">reprovisioning</td>
+                <td>Guide, inventaire CSV, mapping JSON</td>
+                <td>étape <span class="k">jeedom</span></td>
+                <td>dépendance ajoutée d'office</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="sources">
+        <p class="kicker">Accès</p>
+        <h2>Sources et transports</h2>
+        <p>
+          Quatre transports, choisis non par préférence mais parce que ce sont les seuls qui
+          donnent accès à la donnée voulue.
+        </p>
+        <div class="scroll wide">
+          <table>
+            <thead>
+              <tr><th>Source</th><th>Transport</th><th>Ce qu'on en tire</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Jeedom</td>
+                <td class="mono">JSON-RPC</td>
+                <td>objets, équipements, commandes, scénarios avec leur logique, plugins, utilisateurs</td>
+              </tr>
+              <tr>
+                <td>Jeedom</td>
+                <td class="mono">SQL via SSH</td>
+                <td>variables, interactions, table <span class="k">config</span> complète, tâches cron, Design et vues</td>
+              </tr>
+              <tr>
+                <td>Jeedom</td>
+                <td class="mono">SSH / SFTP</td>
+                <td>dumps, archives, fichiers des plugins, inventaire matériel, fonctions PHP</td>
+              </tr>
+              <tr>
+                <td>Zwave-JS-UI</td>
+                <td class="mono">socket.io</td>
+                <td>nœuds enrichis, groupes nommés, qualité radio, déclenchement de sauvegarde NVM</td>
+              </tr>
+              <tr>
+                <td>Zwave-JS-UI</td>
+                <td class="mono">fichiers du store</td>
+                <td>cache du driver, réglages, clés S0/S2, images NVM</td>
+              </tr>
+              <tr>
+                <td>Zigbee2MQTT</td>
+                <td class="mono">MQTT retenu</td>
+                <td>coordinateur, réseau, équipements, capacités, options configurées et réglables</td>
+              </tr>
+              <tr>
+                <td>Zigbee2MQTT</td>
+                <td class="mono">fichiers du plugin</td>
+                <td>clé réseau, backup coordinateur, base des appairages, convertisseurs externes</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="constats">
+        <p class="kicker">Rétro-ingénierie</p>
+        <h2>Constats de terrain</h2>
+        <p>
+          Ces comportements contredisent ce qu'on suppose spontanément. Chacun a coûté une
+          fausse piste ; ils sont consignés pour ne pas refaire le chemin.
+        </p>
+        <div class="findings wide">
+          <article>
+            <h3>Zwave-JS-UI n'a pas d'API REST utilisable</h3>
+            <p>
+              Un middleware sert le SPA avant les routes : tout <code>GET /api/*</code> renvoie
+              <code>index.html</code> avec un code 200. Aucune erreur n'est levée — on croit
+              interroger une API et on analyse une page HTML. La détection consiste à comparer
+              l'empreinte de la réponse avec celle de la racine.
+            </p>
+            <span class="where">docs/PROTOCOLES.md</span>
+          </article>
+          <article>
+            <h3>socket.io répond par acquittement</h3>
+            <p>
+              Les gestionnaires ont la signature <code>(data, cb)</code>. Appeler sans argument
+              fait passer l'acquittement pour la charge utile : le serveur ne répond jamais et le
+              client expire sans message utile. Il faut toujours envoyer un payload, même vide.
+            </p>
+            <span class="where">sio.call("INITED", {})</span>
+          </article>
+          <article>
+            <h3>L'API Jeedom répond « ok » au lieu d'échouer</h3>
+            <p>
+              <code>interactQuery::all</code> et <code>message::all</code> renvoient la chaîne
+              <code>"ok"</code> plutôt qu'une erreur. Une réponse scalaire là où une liste est
+              attendue signifie « méthode non implémentée », pas « aucune donnée ».
+            </p>
+            <span class="where">variables et interactions : SQL obligatoire</span>
+          </article>
+          <article>
+            <h3>La table <span class="k">config</span> collisionne</h3>
+            <p>
+              536 clés sur 38 entrées, et la même clé est réutilisée par des dizaines de
+              plugins : <code>active</code> apparaît 35 fois. L'indexer par nom de clé seul perd
+              90 valeurs. Il faut grouper par couple plugin et clé.
+            </p>
+            <span class="where">une page de configuration par plugin</span>
+          </article>
+        </div>
+      </section>
+
+      <section id="jointure">
+        <p class="kicker">Mécanisme</p>
+        <h2>Jointure des sources</h2>
+        <p>
+          Une fiche d'équipement fusionne trois sources. Ce qui rend la fusion possible tient à
+          un détail : Jeedom conserve l'identifiant réseau du module dans son champ
+          <code>logicalId</code>.
+        </p>
+        <figure>
+          <div class="frame">
+            <svg viewBox="0 0 720 250" role="img" aria-label="Le champ logicalId d'un équipement Jeedom contient l'adresse IEEE pour un équipement Zigbee et le node ID pour un nœud Z-Wave, ce qui permet de le rattacher à sa configuration réelle.">
+              <defs>
+                <marker id="tip2" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
+                  <polygon class="svg-tip" points="0,1 7,4 0,7"></polygon>
+                </marker>
+              </defs>
+
+              <text class="svg-sub" x="10" y="18">équipement Jeedom</text>
+              <text class="svg-sub" x="430" y="18">configuration réelle du module</text>
+
+              <rect class="svg-box" x="10" y="30" width="240" height="76" rx="2"></rect>
+              <text class="svg-label" x="26" y="54">eqType_name : z2m</text>
+              <text class="svg-sub" x="26" y="74">logicalId</text>
+              <text class="svg-sub" x="26" y="92">00:15:8d:00:0a:1b:2c:3d</text>
+
+              <rect class="svg-box" x="10" y="140" width="240" height="76" rx="2"></rect>
+              <text class="svg-label" x="26" y="164">eqType_name : zwavejs</text>
+              <text class="svg-sub" x="26" y="184">logicalId</text>
+              <text class="svg-sub" x="26" y="202">20</text>
+
+              <path class="svg-edge-accent" d="M 250 76 L 424 76" marker-end="url(#tip2)"></path>
+              <text class="svg-edge-label" x="262" y="52">retrait des « : »</text>
+              <text class="svg-edge-label" x="262" y="66">préfixe 0x</text>
+
+              <path class="svg-edge-accent" d="M 250 182 L 424 182" marker-end="url(#tip2)"></path>
+              <text class="svg-edge-label" x="262" y="172">utilisé tel quel</text>
+
+              <rect class="svg-box-accent" x="430" y="30" width="280" height="76" rx="2"></rect>
+              <text class="svg-label" x="446" y="54">Zigbee2MQTT</text>
+              <text class="svg-sub" x="446" y="74">ieee_address 0x00158d000a1b2c3d</text>
+              <text class="svg-sub" x="446" y="92">LiXee ZLinky_TIC · 11 capacités</text>
+
+              <rect class="svg-box-accent" x="430" y="140" width="280" height="76" rx="2"></rect>
+              <text class="svg-label" x="446" y="164">Zwave-JS-UI</text>
+              <text class="svg-sub" x="446" y="184">nœud 20 · Fibargroup FGRM222</text>
+              <text class="svg-sub" x="446" y="202">19 paramètres · 3 groupes</text>
+            </svg>
+          </div>
+          <figcaption>
+            Cette clé est un identifiant radio, pas un identifiant applicatif : elle survit à la
+            restauration d'une NVM ou d'un backup coordinateur. C'est pourquoi rétablir le réseau
+            radio suffit à retrouver le fonctionnel côté Jeedom. Sur l'installation de référence,
+            les 40 équipements Zigbee et les 49 nœuds Z-Wave se rattachent sans exception.
+          </figcaption>
+        </figure>
+      </section>
+
+      <section id="analyse">
+        <p class="kicker">Commande optionnelle</p>
+        <h2>Analyse croisée</h2>
+        <p>
+          L'export répond « quels équipements existe-t-il ». <code>analyse</code>
+          répond « à quoi sert celui-ci, qui en dépend, et qu'est-ce qui casse si je
+          le retire ». Elle travaille <strong>hors ligne</strong> sur un export
+          existant — aucun accès au serveur, donc rejouable et reproductible — et
+          <strong>enrichit les fiches déjà produites</strong> plutôt que d'en créer
+          d'autres : un bloc délimité est inséré après le titre, et remplacé à
+          chaque exécution.
+        </p>
+        <p>
+          Le graphe agrège toutes les formes de référence que Jeedom mélange —
+          identifiants <code>#1234#</code>, noms conviviaux
+          <code>#[Pièce][Équipement][Commande]#</code>, appels
+          <code>cmd::byString</code>, <code>setData</code>/<code>getData</code> pour
+          les variables, déclencheurs, écouteurs, tâches, interfaces. Le sens de
+          chaque lien vient du <strong>type de la commande citée</strong> : une
+          commande d'information est lue, une commande d'action est actionnée. C'est
+          ce qui permet de distinguer lecture et écriture sans interpréter le PHP.
+        </p>
+
+        <h3>Une architecture que rien ne déclare</h3>
+        <p>
+          Le classement par profondeur de dérivation met au jour cinq étages et
+          jusqu'à sept niveaux d'abstraction — le modèle fonctionnel réel de
+          l'installation, absent de toute donnée Jeedom.
+        </p>
+        <div class="scroll wide">
+          <table>
+            <thead>
+              <tr><th>Étage</th><th class="num">Équipements</th><th>Rôle dans l'architecture</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>matériel</td><td class="num">89</td><td>modules radio, source primaire des mesures</td></tr>
+              <tr><td>abstraction</td><td class="num">48</td><td>reflet fonctionnel d'un module, isole la logique du matériel</td></tr>
+              <tr><td>agrégat</td><td class="num">29</td><td>regroupe plusieurs équipements en indicateur de pièce ou de zone</td></tr>
+              <tr><td>service</td><td class="num">23</td><td>passerelles et services réseau</td></tr>
+              <tr><td>virtuel autonome</td><td class="num">9</td><td>état interne sans source matérielle</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          Concrètement, la chaîne d'un capteur de porte remonte sur cinq niveaux
+          jusqu'au scénario qui l'exploite :
+        </p>
+        <div class="panel">
+          <p class="mono" style="margin:0; font-size:13.5px; line-height:1.9;">
+            _Entree Porte <span style="color:var(--petrol)">→</span>
+            Entrée Porte <span style="color:var(--petrol)">→</span>
+            ENTREE <span style="color:var(--petrol)">→</span>
+            RDC SUD <span style="color:var(--petrol)">→</span>
+            RDC <span style="color:var(--petrol)">→</span>
+            MAISON <span style="color:var(--petrol)">→</span>
+            <strong>Fermer Volets</strong>
+          </p>
+        </div>
+
+        <h3>Rédigée par un LLM, en deux passes</h3>
+        <p>
+          Le graphe établit les faits ; il ne les met pas en mots. Avec un modèle
+          accessible, <code>analyse --enrichir</code> fait rédiger la documentation
+          fonctionnelle : un premier appel voit l'inventaire complet et produit une
+          compréhension d'ensemble — organisation, sous-systèmes, conventions,
+          dépendances critiques — puis chaque équipement, scénario et variable est
+          rédigé avec cette compréhension en contexte. Un modèle qui a d'abord vu
+          l'ensemble n'écrit pas la même chose sur un équipement isolé.
+        </p>
+        <div class="panel flag">
+          <h3>La dépense est visible avant d'être engagée</h3>
+          <p>
+            <code>--simuler</code> construit tous les prompts et chiffre le coût sans
+            appeler l'API : <strong>4,29 $</strong> pour les 270 éléments de
+            l'installation de référence, <strong>0,23 $</strong> pour un essai à trois
+            avec <code>--limite</code>. Ce chiffre tient à deux mécanismes : la
+            compréhension d'ensemble sert de préfixe commun aux 275 appels et porte
+            <code>cache_control</code>, ce qui divise son coût par dix ; et chaque
+            réponse est mise en cache sur disque, indexée par les faits envoyés —
+            relancer sur un export inchangé ne coûte rien et ne fait pas varier les
+            textes.
+          </p>
+          <p>
+            Le préfixe doit rester strictement stable pour que ce cache prenne :
+            aucun horodatage, aucune valeur de capteur n'y figure.
+          </p>
+          <p>
+            Le modèle peut aussi être <strong>local</strong> : avec Ollama et
+            <code>qwen2.5:7b</code>, rien ne sort de la machine et la passe ne coûte
+            rien — le seul trafic est un appel à <code>localhost</code>. Le prix est le
+            temps. Passe complète mesurée sur un portable de 16 Go : <strong>275 appels
+            en 2 h 53</strong>, aucun échec, 288 fiches rédigées sur 290 possibles. La
+            stabilité du préfixe sert alors le cache de contexte d'Ollama, qui ramène
+            l'ingestion des onze mille jetons de contexte commun de cent quatorze
+            secondes à trois. Le chemin complet — installer Ollama, juger la qualité sur
+            trois fiches, régler <code>keep_alive</code> et <code>num_ctx</code>, puis
+            lancer la passe — est décrit pas à pas dans
+            <a href="LLM-LOCAL.md">LLM-LOCAL.md</a>.
+          </p>
+          <p>
+            Un petit modèle décroche pourtant, et pas toujours de façon visible : il
+            recopie parfois un bout de fait dans chaque champ au lieu de rédiger, ou
+            s'arrête sur une phrase d'annonce sans suite. Quatre contrôles
+            déterministes s'appliquent donc à sa sortie — dédoublonnage des phrases
+            d'un champ à l'autre, coupe des annonces vides, réparation des élisions,
+            et un test de plausibilité qui <strong>écarte</strong> la fiche plutôt que
+            de publier un texte creux : elle garde alors son rôle déduit, qui reste
+            exact. Deux fiches sur deux cent soixante-dix ont été écartées lors de la
+            passe mesurée.
+          </p>
+          <p>
+            Ce qui part est <strong>expurgé</strong> : valeurs chiffrées de Jeedom,
+            chaînes hexadécimales et blocs base64 de vingt-quatre caractères ou plus,
+            numéros de téléphone, plus les règles de confidentialité de l'export. Un
+            audit de ce qui serait réellement transmis a trouvé un jeton d'API en dur
+            dans un scénario et une empreinte dans une valeur de variable : tous deux
+            sont désormais retirés, tandis que les identifiants légitimes du même
+            gabarit sont préservés.
+          </p>
+        </div>
+
+        <h3>Déduit, et présenté comme tel</h3>
+        <p>
+          Jeedom ne renseigne <code>generic_type</code> que sur trois équipements
+          sur cent quatre-vingt-dix-huit. Le rôle est donc inféré de quatre signaux
+          convergents — types génériques des commandes, catégories, intitulés,
+          unités — et chaque fiche affiche les indices retenus avec un niveau de
+          confiance : élevée pour 139 équipements, moyenne pour 19, faible pour 40.
+        </p>
+        <p>
+          Sans clé API, l'analyse reste utilisable : rôle déduit avec ses indices, et
+          toutes les dépendances. Et ce que ni le graphe ni le modèle ne peuvent
+          savoir — pourquoi tel choix a été fait — s'écrit à la main dans
+          <code>intentions.yaml</code>, pré-amorcé avec tous les identifiants. Ordre
+          de priorité dans les fiches : l'intention saisie, puis la rédaction Claude,
+          puis la déduction.
+        </p>
+        <p>
+          L'analyse relève aussi ce qui cloche : 25 équipements que rien ne
+          référence, 4 variables jamais citées, une variable manipulée par un
+          scénario alors qu'elle n'existe pas en base, et 6 références construites à
+          l'exécution — signalées comme telles plutôt que devinées, sans quoi on
+          conclurait à tort qu'un équipement est inutilisé.
+        </p>
+      </section>
+
+      <section id="confidentialite">
+        <p class="kicker">Confidentialité</p>
+        <h2>Ce qui est masqué, ce qui ne l'est pas</h2>
+        <p>
+          Un export contient de quoi reprendre le contrôle de l'installation. Le masquage repose
+          sur trois critères : le nom de la clé, la valeur elle-même — toute chaîne préfixée
+          <code>crypt:</code>, forme employée par Jeedom — et l'appartenance à un conteneur
+          sensible, masqué en entier pour que les clés imbriquées ne fuient pas.
+        </p>
+        <p>
+          Les valeurs réelles sont regroupées dans un fichier horodaté en <code>0600</code>, hors
+          du dossier d'export.
+        </p>
+        <div class="panel flag">
+          <h3>Les archives restent en clair — c'est délibéré</h3>
+          <p>
+            Le masquage ne s'applique qu'aux documents <em>produits</em>. Les copies de fichiers
+            sources et les sauvegardes binaires sont conservées telles quelles, sans quoi elles ne
+            seraient pas restaurables : <code>07-zigbee/raw/store/</code> contient la clé réseau
+            Zigbee, <code>06-zwave/raw/nvm/</code> la mémoire du contrôleur avec ses clés de
+            chiffrement, <code>08-base-de-donnees/</code> les clés que Jeedom stocke en clair, et
+            <code>09-filesystem/</code> les certificats et clés privées du broker.
+          </p>
+          <p>
+            Conséquence pratique : un dossier d'export entier se traite comme le fichier de
+            secrets. Pour un export réellement partageable, <code>secrets.mode: masked</code>
+            n'écrit aucun secret — au prix d'un réappairage S2 à la restauration.
+          </p>
+        </div>
+      </section>
+
+      <section id="cles">
+        <p class="kicker">Reprovisionnement</p>
+        <h2>Perdre une clé radio</h2>
+        <p>
+          C'est le scénario qui a motivé l'outil, et les deux protocoles n'y répondent pas de la
+          même façon.
+        </p>
+
+        <h3>Z-Wave : la NVM ne suffit pas seule</h3>
+        <p>
+          La mémoire du contrôleur est irremplaçable, mais partielle. L'outil déclenche une
+          sauvegarde quand la plus récente dépasse le seuil configuré, puis rapatrie toutes les
+          images.
+        </p>
+        <div class="scroll wide">
+          <table>
+            <thead>
+              <tr><th>Élément</th><th>Dans la NVM</th><th>Où le retrouver sinon</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Home ID, table des nœuds, routes</td>
+                <td><span class="tag ok">oui</span></td>
+                <td>nulle part : sans NVM, il faut réappairer</td>
+              </tr>
+              <tr>
+                <td>Clés réseau S0 et S2</td>
+                <td><span class="tag ok">oui</span></td>
+                <td>fichier de secrets, <span class="k">settings.json</span></td>
+              </tr>
+              <tr>
+                <td>Paramètres de configuration des modules</td>
+                <td><span class="tag warn">non</span></td>
+                <td>ils vivent dans chaque module et survivent au changement de clé ; documentés fiche par fiche</td>
+              </tr>
+              <tr>
+                <td>Noms et emplacements des nœuds</td>
+                <td><span class="tag warn">non</span></td>
+                <td><span class="k">nodes.json</span> et les fiches de nœuds</td>
+              </tr>
+              <tr>
+                <td>Rattachement aux équipements Jeedom</td>
+                <td><span class="tag warn">non</span></td>
+                <td>dump SQL et fiches d'équipement</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          Une image ne se restaure que sur une clé de même génération : 49 152 octets pour une
+          700/800 series, 262 144 pour une 500 series. Et si c'est un <em>module</em> qui meurt
+          plutôt que la clé, la NVM ne sert à rien — ce sont les tableaux de paramètres qui
+          comptent.
+        </p>
+
+        <div class="panel">
+          <h3>Les images NVM sont vérifiées, pas supposées</h3>
+          <p>
+            Chaque sauvegarde est convertie en JSON par <code>@zwave-js/nvmedit</code>,
+            la bibliothèque de zwave-js livrée avec le plugin : l'export annonce le
+            format réel, le réseau et le <strong>nombre de nœuds réellement contenus
+            dans l'image</strong>, puis un verdict de restaurabilité. Sur
+            l'installation de référence, cela a démenti une inquiétude légitime — une
+            image de 262 Ko côtoyait des images de 49 Ko. Vérification faite, la plus
+            grosse était un dump 500 series à 94,6 % vide avec 47 nœuds, la plus petite
+            une image NVM3 complète avec 49.
+          </p>
+          <p>
+            L'opération est sans risque pour la clé en production : seule
+            <code>nvm2json</code> est appelée, son code ne référence ni le port série,
+            ni le pilote Z-Wave, ni l'ouverture d'un périphérique — elle lit un fichier
+            et en écrit un autre. Le JSON obtenu, conservé dans l'export, porte le
+            maillage radio et aucune clé de chiffrement.
+          </p>
+        </div>
+
+        <h3>Zigbee : trois fichiers, et une limite d'adaptateur</h3>
+        <p>
+          Il n'existe pas de dump binaire du coordinateur. L'identité du réseau tient dans
+          <code>coordinator_backup.json</code> — clé réseau, PAN ID, canal —, la liste des
+          appairages dans <code>database.db</code>, et les options dans
+          <code>configuration.yaml</code>.
+        </p>
+        <div class="panel">
+          <h3>Le backup annonce <span class="k">devices: 0</span></h3>
+          <p>
+            Comportement de l'adaptateur deconz : seule l'identité réseau est sauvegardée, pas les
+            clés de liaison par équipement. La restauration fonctionne quand même — les
+            équipements rejoignent puisque PAN ID, canal et clé réseau sont identiques, et
+            Zigbee2MQTT retrouve leurs définitions dans la base des appairages. L'exception est un
+            équipement appairé avec un <em>install code</em>, qui devra être réappairé.
+          </p>
+        </div>
+      </section>
+
+      <section id="depot">
+        <p class="kicker">Références</p>
+        <h2>Documentation du dépôt</h2>
+        <p>
+          Cette page est une synthèse. La documentation de référence vit avec le code, en
+          deux registres — fonctionnel (ce que l'outil produit) et technique (comment) —
+          avec un index et des parcours de lecture dans <span class="mono">docs/README.md</span>.
+        </p>
+        <div class="scroll wide">
+          <table>
+            <thead>
+              <tr><th>Document</th><th>Contenu</th><th class="num">Lignes</th></tr>
+            </thead>
+            <tbody>
+              <tr><td class="mono">docs/ARCHITECTURE.md</td><td>modules, flux, <strong>invariants</strong>, extension, choix techniques</td><td class="num">419</td></tr>
+              <tr><td class="mono">docs/PROTOCOLES.md</td><td>fonctionnement réel des cinq interfaces</td><td class="num">363</td></tr>
+              <tr><td class="mono">CHANGELOG.md</td><td>historique, de 0.1.0 à 0.7.0, et les défauts corrigés</td><td class="num">303</td></tr>
+              <tr><td class="mono">README.md</td><td>installation, usage, étapes, arborescence, index</td><td class="num">276</td></tr>
+              <tr><td class="mono">docs/CONFIGURATION.md</td><td>référence des 69 clés de configuration</td><td class="num">250</td></tr>
+              <tr><td class="mono">docs/DEPANNAGE.md</td><td>symptômes rencontrés et leurs causes</td><td class="num">235</td></tr>
+              <tr><td class="mono">docs/FONCTIONNEL.md</td><td>ce que l'outil produit, sans implémentation</td><td class="num">190</td></tr>
+              <tr><td class="mono">docs/SORTIE.md</td><td>description de chaque fichier produit</td><td class="num">179</td></tr>
+              <tr><td class="mono">docs/SECURITE.md</td><td>masquage, zones en clair, vérifications</td><td class="num">143</td></tr>
+              <tr><td class="mono">CLAUDE.md</td><td>notes pour les sessions suivantes</td><td class="num">113</td></tr>
+              <tr><td class="mono">docs/README.md</td><td>index du dossier, parcours de lecture par besoin</td><td class="num">46</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <footer>
+        <p>
+          Validé sur une installation réelle : Jeedom 4.6.1 sur Raspberry Pi 5 sous Debian 12,
+          198 équipements, 2 374 commandes, 72 scénarios, 49 nœuds Z-Wave, 40 équipements Zigbee,
+          37 plugins configurés plus le cœur.
+        </p>
+        <p class="files">python jeedom_smart_export.py probe &nbsp;·&nbsp; python jeedom_smart_export.py export</p>
+      </footer>
+    </main>
+  </div>
+</div>
+<script>
+  (function () {
+    var bouton = document.getElementById("theme");
+    var etiquette = bouton.querySelector("[data-label]");
+    var libelles = { auto: "Thème auto", light: "Thème clair", dark: "Thème sombre" };
+    var ordre = ["auto", "light", "dark"];
+
+    function lire() {
+      try { return localStorage.getItem("jeedomsmartexport-theme") || "auto"; }
+      catch (e) { return "auto"; }
+    }
+    function appliquer(mode) {
+      if (mode === "auto") { document.documentElement.removeAttribute("data-theme"); }
+      else { document.documentElement.setAttribute("data-theme", mode); }
+      etiquette.textContent = libelles[mode];
+      bouton.setAttribute("title", "Basculer le thème (actuellement : " + libelles[mode].toLowerCase() + ")");
+    }
+
+    var courant = lire();
+    appliquer(courant);
+    bouton.addEventListener("click", function () {
+      courant = ordre[(ordre.indexOf(courant) + 1) % ordre.length];
+      try { localStorage.setItem("jeedomsmartexport-theme", courant); } catch (e) {}
+      appliquer(courant);
+    });
+  })();
+</script>
+</body>
+</html>

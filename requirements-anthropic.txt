@@ -1,0 +1,3 @@
+# Optionnel — uniquement pour llm.provider: anthropic ou bedrock.
+# Un modèle local (llm.provider: ollama) n'en a pas besoin.
+anthropic>=0.40

@@ -1,0 +1,11 @@
+# Dépendances de base : sauvegarde, export et analyse déterministe.
+# Suffisent pour `probe`, `export`, `analyse`, et pour `analyse --enrichir`
+# avec un modèle local (llm.provider: ollama), qui ne parle qu'en HTTP.
+paramiko>=3.4
+PyYAML>=6.0
+requests>=2.31
+paho-mqtt>=2.1
+python-socketio[client]>=5.11
+
+# Pour la rédaction via l'API Claude ou Amazon Bedrock, installer en plus :
+#   pip install -r requirements-anthropic.txt
