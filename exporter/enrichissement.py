@@ -418,6 +418,12 @@ def _extraire_code(donnees) -> str:
 # vingt variables en un appel, et les douze dernières manquent sans que rien ne le
 # signale. On découpe donc en paquets dont la réponse tient dans le budget.
 VARIABLES_PAR_APPEL = 6
+# Une valeur de variable peut peser plusieurs kilo-octets : un dossier de volets
+# roulants observé ici fait 4 270 caractères pour trente entrées. La couper au
+# rang 160 laissait le modèle décrire une variable sur les 4 % qu'il en voyait,
+# et le poussait à conclure qu'elle était vide ou inutilisée, travers connu du
+# petit modèle. On resume donc la structure plutot que d'en couper le debut.
+BUDGET_VALEUR_VARIABLE = 700
 # Six cents mots demandés font environ mille jetons ; le double laisse de la marge
 # sans qu'un tirage bavard coûte dix minutes de génération.
 BUDGET_GLOBALE = 2500
@@ -429,17 +435,73 @@ def lots_variables(modele) -> list[list[str]]:
             for i in range(0, len(noms), VARIABLES_PAR_APPEL)]
 
 
+def resumer_valeur(valeur: str, budget: int = BUDGET_VALEUR_VARIABLE) -> str:
+    """Valeur de variable telle qu'elle est presentee au modele.
+
+    En dessous du budget, la valeur passe entiere. Au-dessus, une coupe brute
+    tromperait le lecteur : elle donne le debut d'une liste sans dire qu'il y en
+    a trente, et rien ne signale que le reste manque. On decrit alors la
+    structure, ce qui informe mieux qu'un extrait et coute moins de jetons.
+
+    Tout ce qui sort d'ici est trie : ces lignes entrent dans un dossier de faits
+    qui sert de cle de cache, et un `set` parcouru tel quel changerait le texte
+    d'un processus a l'autre (invariant 1).
+    """
+    valeur = str(valeur or "")
+    if len(valeur) <= budget:
+        return valeur or "(vide)"
+
+    try:
+        charge = json.loads(valeur)
+    except (json.JSONDecodeError, ValueError):
+        return (f"{valeur[:budget]} [...] "
+                f"(tronquee : {len(valeur)} caracteres au total)")
+
+    if isinstance(charge, list) and charge and all(isinstance(e, dict) for e in charge):
+        cles = sorted({c for entree in charge for c in entree})
+        lignes = [f"liste JSON de {len(charge)} entrees, champs : {', '.join(cles)}"]
+        for cle in cles:
+            vues = sorted({str(entree[cle]) for entree in charge if cle in entree
+                           and not isinstance(entree[cle], (dict, list))})
+            if not vues:
+                continue
+            if len(vues) <= 8:
+                lignes.append(f"  {cle} : {', '.join(vues)}")
+            else:
+                lignes.append(f"  {cle} : {len(vues)} valeurs distinctes, "
+                              f"de {vues[0]} a {vues[-1]}")
+        lignes.append("  premiere entree : "
+                      + json.dumps(charge[0], ensure_ascii=False, sort_keys=True))
+        lignes.append(f"  ({len(valeur)} caracteres au total, valeur complete dans "
+                      f"04-variables/variables.json)")
+        return "\n".join(lignes)
+
+    if isinstance(charge, list):
+        vues = sorted({str(e) for e in charge})
+        apercu = ', '.join(vues[:12]) + (" [...]" if len(vues) > 12 else "")
+        return (f"liste JSON de {len(charge)} elements, "
+                f"{len(vues)} distincts : {apercu} "
+                f"({len(valeur)} caracteres au total)")
+
+    if isinstance(charge, dict):
+        return (f"objet JSON, champs : {', '.join(sorted(charge))} "
+                f"({len(valeur)} caracteres au total, valeur complete dans "
+                f"04-variables/variables.json)")
+
+    return f"{valeur[:budget]} [...] (tronquee : {len(valeur)} caracteres au total)"
+
+
 def paquet_variables(modele, noms=None) -> str:
     lignes = ["VARIABLES GLOBALES DE L'INSTALLATION", ""]
     for nom in (noms if noms is not None else sorted(modele.variables)):
         entrantes = modele.entrantes.get(f"var:{nom}", [])
         ecrit = sorted({modele.nom_court(a.source) for a in entrantes if a.relation == "ecrit"})
         lu = sorted({modele.nom_court(a.source) for a in entrantes if a.relation == "lit"})
-        valeur = str(modele.variables.get(nom) or "")
+        valeur = resumer_valeur(modele.variables.get(nom))
         lignes.append(f"{nom}")
         lignes.append(f"  écrite par : {', '.join(ecrit) or 'personne'}")
         lignes.append(f"  lue par    : {', '.join(lu) or 'personne'}")
-        lignes.append(f"  valeur observée : {valeur[:160]}")
+        lignes.append(f"  valeur observée : {valeur}")
     return "\n".join(lignes)
 
 

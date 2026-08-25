@@ -6,6 +6,7 @@ configuration : ces trois-là sont lues en SQL quand l'accès SSH est disponible
 """
 from __future__ import annotations
 
+import json
 from collections import Counter, defaultdict
 
 from .jeedom_api import JeedomApi
@@ -957,6 +958,25 @@ def _json(value):
 
 
 # -- 04-variables / 05-interactions ----------------------------------------- #
+APERCU_VARIABLE = 120
+
+
+def _embellir_valeur(value: str) -> tuple[str, str]:
+    """Valeur de variable presentee dans un bloc de code.
+
+    Une valeur JSON est reindentee : les dossiers stockes par les scenarios sont
+    illisibles sur une seule ligne. Ce qui n'est pas du JSON est rendu tel quel,
+    sans tentative d'interpretation.
+    """
+    try:
+        charge = json.loads(value)
+    except (json.JSONDecodeError, ValueError):
+        return value, ""
+    if not isinstance(charge, (dict, list)):
+        return value, ""
+    return json.dumps(charge, ensure_ascii=False, indent=2, sort_keys=True), "json"
+
+
 def _render_variables(run, data: dict) -> None:
     variables = data.get("variables") or []
     out = [front_matter({"type": "jeedom-variables", "nombre": len(variables)})]
@@ -972,12 +992,31 @@ def _render_variables(run, data: dict) -> None:
             "via `variable(NOM)`. La valeur est celle au moment de l'export.\n\n"
         )
         rows = []
+        longues = []
         for variable in variables:
             value = str(variable.get("value") or "")
-            rows.append([variable.get("key"),
-                         value if len(value) <= 120 else value[:117] + "…",
-                         len(value)])
+            # Un tableau Markdown cesse d'etre lisible bien avant 4 000
+            # caracteres dans une cellule : l'apercu reste court, et la valeur
+            # entiere est reprise plus bas. Sans cela le seul endroit ou la lire
+            # etait le JSON, ce qui prend au depourvu qui lit la documentation.
+            if len(value) > APERCU_VARIABLE:
+                longues.append((variable.get("key"), value))
+                apercu = value[:APERCU_VARIABLE - 3] + "..."
+            else:
+                apercu = value
+            rows.append([variable.get("key"), apercu, len(value)])
         out.append(table(["Nom", "Valeur", "Taille"], rows))
+        if longues:
+            out.append(heading(2, "Valeurs completes"))
+            out.append(
+                f"Les {len(longues)} variable(s) ci-dessous depassent "
+                f"{APERCU_VARIABLE} caracteres et sont abregees dans le tableau. "
+                "Voici leur contenu entier, tel qu'il est stocke.\n"
+            )
+            for nom, value in longues:
+                out.append(heading(3, f"`{nom}`"))
+                joli, langage = _embellir_valeur(value)
+                out.append(f"```{langage}\n{joli}\n```\n")
         run.write_json("04-variables/variables.json",
                        {v.get("key"): v.get("value") for v in variables})
     run.write_text("04-variables/variables.md", "".join(out))

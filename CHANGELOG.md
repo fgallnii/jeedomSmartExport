@@ -1,5 +1,28 @@
 # Journal des versions
 
+## 0.8.2 — 25 août 2026
+
+Les valeurs de variables volumineuses n'étaient plus lisibles là où on les cherche.
+
+- **`04-variables/variables.md` reprend les valeurs entières.** Le tableau abrège
+  toujours au-dela de 120 caractères, sans quoi une cellule de 4 270 caractères le
+  rend illisible, mais les valeurs concernées figurent désormais sous « Valeurs
+  completes », en bloc de code et réindentées quand il s'agit de JSON. Auparavant
+  le seul endroit où lire la valeur entière était `variables.json`, ce qui prend au
+  dépourvu qui lit la documentation ;
+- **le modèle ne voyait que 160 caractères d'une valeur**, quelle que soit sa
+  taille. Sur une variable de 4 270 caractères il en rédigeait la description à
+  partir de 4 % du contenu, et rien ne le signalait : la fiche sortait, plausible.
+  Pire, l'absence d'information pousse un petit modèle à conclure qu'une variable
+  est vide ou inutilisée. `resumer_valeur()` décrit maintenant la structure quand
+  la valeur dépasse le budget : nombre d'entrées, champs, valeurs distinctes de
+  chacun, première entrée verbatim. Sur l'exemple mesuré, le modèle reçoit toute la
+  sémantique en 411 caractères là où la coupe brute en donnait 160 sans le dire.
+
+Effet sur le cache : les descriptions de variables déjà rédigées sont invalidées,
+puisque leur dossier de faits change. Les fiches d'équipement et de scénario ne
+sont pas touchées. Compter un lot de variables par tranche de six à refaire.
+
 ## 0.8.1 — 24 août 2026
 
 Nettoyage de ce qui relevait du contexte de développement plutôt que du projet.

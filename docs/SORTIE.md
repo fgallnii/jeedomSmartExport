@@ -73,9 +73,12 @@ Une fiche contient :
 
 ## `04-variables/`
 
-`variables.md` liste les 20 variables Jeedom avec leur valeur au moment de
-l'export et sa taille ; `variables.json` donne les valeurs complètes, utile pour
-celles qui contiennent du JSON volumineux.
+`variables.md` liste les variables Jeedom avec leur valeur au moment de l'export
+et sa taille. Le tableau abrège au-dela de 120 caractères, pour rester lisible :
+les valeurs concernées sont reprises entières sous « Valeurs completes », en bloc
+de code, réindentées quand il s'agit de JSON. `variables.json` donne les mêmes
+valeurs sous forme exploitable par un programme, et c'est ce fichier que relit
+l'analyse.
 
 ## `05-interactions/`
 
